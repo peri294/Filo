@@ -1,6 +1,6 @@
 <!-- BEGIN:nextjs-agent-rules -->
 
-# This is NOT the Next.js you know
+## This is NOT the Next.js you know
 
 This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` (resolved from this file's directory; in monorepos the `next` package may not be visible from the repo root) before writing any code. Heed deprecation notices.
 
@@ -32,7 +32,8 @@ workflow), que se vacía y se recrea con las migraciones en cada corrida. Se nie
 desarrollo o de producción. Con Neon tardan unos 2 minutos por la latencia.
 
 Producción: Vercel despliega `main` con `npm run vercel-build` (`vercel.json`), que en producción aplica las
-migraciones y da de alta el superadmin antes de compilar.
+migraciones y da de alta el superadmin antes de compilar. Las funciones corren en São Paulo (`gru1`), al lado de la base:
+cada consulta es una ida y vuelta por la red.
 
 ## Forma de trabajo: SDD + TDD
 

@@ -195,6 +195,20 @@ export type CreateAppointmentInput = {
 
 export type BookingClient = { id: string; name: string; phone: string };
 
+/**
+ * Límite de reservas por IP (la IP se comparte en redes móviles, por eso no es 1). Va en la misma transacción que
+ * la reserva: el candado por IP hace esperar a las simultáneas, así cada una cuenta las anteriores.
+ */
+async function assertIpLimit(tx: Tx, clientIp: string, now: Date) {
+  await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`reserva:${clientIp}`}))`;
+  const recent = await tx.appointment.count({
+    where: { clientIp, createdAt: { gt: new Date(now.getTime() - 60 * MINUTE) } },
+  });
+  if (recent >= MAX_BOOKINGS_PER_IP_PER_HOUR) {
+    throw new BookingError(429, "Demasiadas reservas desde tu conexión. Probá de nuevo más tarde.");
+  }
+}
+
 export async function createAppointment(
   tenant: Tenant,
   client: BookingClient,
@@ -215,14 +229,6 @@ export async function createAppointment(
     where: { tenantId: tenant.id, clientId: client.id, status: { in: ACTIVE_STATUSES }, endsAt: { gt: now } },
   });
   if (active > 0) throw CLIENT_TAKEN;
-
-  // Límite de reservas por IP (la IP se comparte en redes móviles, por eso no es 1).
-  const recentFromIp = await prisma.appointment.count({
-    where: { clientIp, createdAt: { gt: new Date(now.getTime() - 60 * MINUTE) } },
-  });
-  if (recentFromIp >= MAX_BOOKINGS_PER_IP_PER_HOUR) {
-    throw new BookingError(429, "Demasiadas reservas desde tu conexión. Probá de nuevo más tarde.");
-  }
 
   const service = await findService(tenant, input.serviceId);
   const barbers = await candidateBarbers(tenant, input.barberId);
@@ -266,26 +272,29 @@ export async function createAppointment(
 
   for (const barber of free) {
     try {
-      return await prisma.appointment.create({
-        data: {
-          tenantId: tenant.id,
-          barberId: barber.id,
-          clientId: client.id,
-          code: generateCode(),
-          accessToken: randomBytes(24).toString("base64url"),
-          startsAt,
-          endsAt,
-          clientName: client.name,
-          clientPhone: client.phone,
-          clientIp,
-          serviceId: service.id,
-          price: service.price,
-          paymentMethod: input.paymentMethod,
-          status: "PENDIENTE_WHATSAPP",
-          expiresAt: new Date(now.getTime() + CASH_HOLD_MIN * MINUTE),
-          slotLocks: { create: lockRows(barber.id, startsAt, endsAt) },
-          clientHold: { create: { tenantId: tenant.id, clientId: client.id } },
-        },
+      return await prisma.$transaction(async (tx) => {
+        await assertIpLimit(tx, clientIp, now);
+        return tx.appointment.create({
+          data: {
+            tenantId: tenant.id,
+            barberId: barber.id,
+            clientId: client.id,
+            code: generateCode(),
+            accessToken: randomBytes(24).toString("base64url"),
+            startsAt,
+            endsAt,
+            clientName: client.name,
+            clientPhone: client.phone,
+            clientIp,
+            serviceId: service.id,
+            price: service.price,
+            paymentMethod: input.paymentMethod,
+            status: "PENDIENTE_WHATSAPP",
+            expiresAt: new Date(now.getTime() + CASH_HOLD_MIN * MINUTE),
+            slotLocks: { create: lockRows(barber.id, startsAt, endsAt) },
+            clientHold: { create: { tenantId: tenant.id, clientId: client.id } },
+          },
+        });
       });
     } catch (e) {
       if (!isUniqueViolation(e)) throw e;

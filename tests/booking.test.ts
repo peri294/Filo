@@ -220,6 +220,17 @@ describe("anti-spam", () => {
     ).resolves.toBeTruthy();
   });
 
+  it("8 reservas simultáneas desde la misma IP: entran 3", async () => {
+    const horarios = ["09:00", "10:00", "11:00", "12:00", "13:00", "14:00", "15:00", "16:00"];
+    const clientes = await Promise.all(horarios.map(() => makeClient()));
+    const reservas = horarios.map((time, i) =>
+      book(shop.tenant, { serviceId: shop.corte, barberId: shop.ana.id, time }, { client: clientes[i], ip: "7.7.7.8" }),
+    );
+    const resultados = await Promise.allSettled(reservas);
+    expect(resultados.filter((r) => r.status === "fulfilled")).toHaveLength(3);
+    for (const r of resultados) if (r.status === "rejected") expect(r.reason).toMatchObject({ status: 429 });
+  });
+
   it("máximo 3 reservas por hora desde la misma IP", async () => {
     for (const time of ["10:00", "11:00", "12:00"]) {
       await book(shop.tenant, { serviceId: shop.corte, barberId: ANY_BARBER, time }, { ip: "9.9.9.9" });
