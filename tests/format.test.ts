@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { normalizePhone } from "@/lib/format";
+import { normalizeEmail, normalizePhone } from "@/lib/format";
 
 describe("normalizePhone", () => {
   it.each([
@@ -29,5 +29,22 @@ describe("normalizePhone", () => {
 
   it.each(["123", "", "   ", "abc", "1234567890123456", "0000000000"])("%j no es válido → null", (input) => {
     expect(normalizePhone(input)).toBeNull();
+  });
+});
+
+describe("normalizeEmail", () => {
+  it("[003-CA-4] mayúsculas y espacios no cambian el email", () => {
+    expect(normalizeEmail("  Laura.Gomez@Gmail.COM ")).toBe("laura.gomez@gmail.com");
+  });
+
+  it.each(["", "laura", "laura@", "@gmail.com", "laura@gmail", "a b@gmail.com", "a@x.com,b@x.com", "<a@x.com>"])(
+    "[003-CA-2] rechaza %j",
+    (email) => {
+      expect(normalizeEmail(email)).toBeNull();
+    },
+  );
+
+  it("[003-CA-2] rechaza un email más largo de lo que admite el correo", () => {
+    expect(normalizeEmail(`${"a".repeat(250)}@x.com`)).toBeNull();
   });
 });
