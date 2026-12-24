@@ -26,8 +26,9 @@ un dato opcional que sirve solo para recuperar la clave.
 | Base | `prisma/schema.prisma` + dos migraciones nuevas | Ver "Datos y migración" |
 | Lógica | `src/lib/email.ts` (nuevo, reemplaza a `sms.ts`) | `canSendEmail`, `sendEmail(to, subject, text)` y `devOutbox`. Usa `RESEND_API_KEY` y `EMAIL_FROM` |
 | Lógica | `src/lib/format.ts` | `normalizeEmail`: sin espacios y en minúsculas; `null` si no es válido |
-| Lógica | `src/lib/otp.ts` | Códigos y límites por email; propósito nuevo `VERIFY_STAFF`; tope diario de 100 por defecto |
-| Lógica | `src/lib/auth.ts` | Registro con email y celular; ingreso de clientes por email; recuperación por email; `requestStaffEmail`, `confirmStaffEmail` y `updateClientPhone` |
+| Lógica | `src/lib/otp.ts` | Códigos y límites por email; propósito nuevo `VERIFY_STAFF:<id del usuario>`, para que el código de uno no le sirva a otro; tope diario de 100 por defecto |
+| Lógica | `src/lib/auth.ts` | Registro con email y celular; ingreso de clientes por email; recuperación por email; `requestStaffEmail` y `confirmStaffEmail` |
+| Lógica | `src/lib/booking.ts` | `updateClientPhone`: cambia la cuenta y los turnos activos que no empezaron |
 | API | `src/app/api/cuenta/{codigo,registro,ingresar,recuperar}`, `src/app/api/panel/{codigo,recuperar}` | Validan `email` con Zod |
 | API | `src/app/api/cuenta/celular`, `src/app/api/panel/email` y `src/app/api/panel/email/confirmar` (nuevas) | `handleClient` y `handleStaff`; validan y delegan |
 | UI | `src/components/auth-forms.tsx`, `(sistema)/cuenta/**`, `(sistema)/panel/recuperar` | Campo de email, celular como contacto y textos de la spec |

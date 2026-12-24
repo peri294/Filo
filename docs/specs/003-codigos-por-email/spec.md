@@ -1,6 +1,6 @@
 # 003 · Códigos por email en lugar de SMS
 
-- **Estado:** Aprobada <!-- Borrador | Aprobada | Implementada | Descartada -->
+- **Estado:** Implementada <!-- Borrador | Aprobada | Implementada | Descartada -->
 - **Fecha:** 2026-12-24
 - **Roles afectados:** Cliente / Admin / Barbero / Superadmin
 
@@ -127,8 +127,8 @@ Códigos y límites:
 
 ## Qué tiene que hacer el dueño antes de publicar
 
-1. Registrar un dominio: el proveedor de email no permite mandar a clientes desde `vercel.app`.
-2. Crear la cuenta del proveedor (se propone Resend, gratis hasta 100 emails por día) y verificar ahí el dominio.
+1. Crear la cuenta de Resend (gratis hasta 100 emails por día): no permite mandar a clientes desde `vercel.app`.
+2. Verificar ahí el subdominio `filo.ngp.com.ar`, agregando sus registros en DonWeb sin tocar los que ya están.
 3. Cargar sus credenciales en Vercel, solo en Production.
 
 El dueño confirmó el 2026-12-24 que hoy no hay clientes, así que no hay cuentas para pasar de celular a email.
