@@ -45,6 +45,7 @@ export const rubroSchema = z.enum(RUBROS, { error: "Elegí el rubro del local" }
 
 export const settingsSchema = z.object({
   name: z.string().trim().min(1, "Ingresá el nombre del local").max(80, "El nombre es muy largo"),
+  rubro: rubroSchema,
   address: z.string().trim().max(160, "La dirección es muy larga"),
   whatsapp: z.string().trim().min(1, "Ingresá el WhatsApp del local"),
   // Solo los días abiertos, cada uno con su horario.
@@ -99,6 +100,7 @@ export async function updateSettings(tenant: Tenant, input: SettingsInput) {
     where: { id: tenant.id },
     data: {
       name: input.name,
+      rubro: input.rubro,
       address: input.address,
       whatsapp,
       weeklyHours: serializeWeeklyHours(hours),

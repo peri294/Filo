@@ -40,6 +40,7 @@ export default async function ConfigPage() {
       <SettingsForm
         settings={{
           name: tenant.name,
+          rubro: tenant.rubro,
           address: tenant.address,
           whatsapp: tenant.whatsapp,
           weeklyHours: tenant.weeklyHours,

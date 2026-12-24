@@ -47,7 +47,7 @@ rutas de la API, `?barbero=` y los textos que nombran los tres rubros juntos.
 | API | `src/app/api/panel/barberos/**` | Validan con el esquema del local. Las demás rutas no cambian |
 | UI | `src/app/[slug]/**`, `src/components/{ticket-actions,barbers-editor,admin-controls}.tsx`, `(sistema)/panel/**` | Palabras del rubro (los componentes de cliente reciben `rubro`) |
 | UI | `src/components/rubro-icon.tsx` (nuevo), `site-shell.tsx` | Ícono del rubro en la página del local: tijera o destellos (`Sparkles`, de `lucide-react`, que ya está) |
-| UI | `src/components/{superadmin-forms,admin-config-forms}.tsx` | Selector de rubro. En el alta no viene elegido, para no crear una peluquería como barbería por descuido |
+| UI | `src/components/rubro-select.tsx` (nuevo), `{superadmin-forms,admin-config-forms}.tsx` | Selector de rubro. En el alta no viene elegido, para no crear una peluquería como barbería por descuido |
 | UI | `(sistema)/{page,cuenta,superadmin,terminos,privacidad}`, `auth-forms.tsx`, `layout.tsx`, `opengraph-image.tsx` | Textos neutros |
 | Tests | `tests/rubros.test.ts` (nuevo), `booking.test.ts`, `fixtures.ts` | `makeShop` acepta un rubro; los tests de alta y configuración mandan `rubro` |
 | Docs | `AGENTS.md`, `README.md`, `.env.example` | Dónde están los rubros y el nombre nuevo |

@@ -10,7 +10,15 @@ vi.mock("next/headers", () => ({
   }),
 }));
 
-import { barberSchema, createBarber, deleteBarber, rubroSchema, updateBarber } from "@/lib/admin-config";
+import {
+  barberSchema,
+  createBarber,
+  deleteBarber,
+  rubroSchema,
+  settingsSchema,
+  updateBarber,
+  updateSettings,
+} from "@/lib/admin-config";
 import { loginStaff, requireStaff } from "@/lib/auth";
 import {
   adminCancel,
@@ -22,8 +30,10 @@ import {
 } from "@/lib/booking";
 import { prisma } from "@/lib/db";
 import { cancelReasonLabel } from "@/lib/format";
+import { errorResponse } from "@/lib/http";
 import { hashPassword } from "@/lib/passwords";
 import { palabras, type Rubro, RUBROS } from "@/lib/rubros";
+import { createTenant, tenantSchema } from "@/lib/superadmin";
 import { requireActiveTenant } from "@/lib/tenant";
 import { adminOf, AHORA, barberOf, book, LUNES, makeClient, makeShop, MIERCOLES, resetDb, setNow } from "./fixtures";
 import { textosConRubroFijo } from "./textos-fijos";
@@ -203,5 +213,76 @@ describe("errores con las palabras del local", () => {
     const motivos = new Map(past.map((t) => [t.id, cancelReasonLabel(t.cancelReason!, t.tenant.rubro)]));
     expect(motivos.get(a.id)).toBe("Cancelado por la barbería");
     expect(motivos.get(b.id)).toBe("Rechazado por el centro de estética");
+  });
+});
+
+/** Lo que responde la API cuando el pedido no pasa la validación. */
+async function respuestaDe(schema: { parse: (datos: unknown) => unknown }, datos: unknown) {
+  try {
+    schema.parse(datos);
+  } catch (e) {
+    const respuesta = errorResponse(e);
+    return { status: respuesta.status, ...(await respuesta.json()) };
+  }
+  return null;
+}
+
+const RUBRO_INVALIDO = { status: 400, error: "Elegí el rubro del local" };
+
+describe("elegir el rubro", () => {
+  const alta = {
+    name: "Nuevo",
+    slug: "nuevo",
+    whatsapp: "11 2222-3333",
+    adminName: "Dueño",
+    adminPhone: "11 2222-4444",
+    adminPassword: "clave-segura",
+  };
+  const datos = {
+    name: "Uno",
+    address: "",
+    whatsapp: "11 2222-3333",
+    weeklyHours: [{ weekday: 1, open: "09:00", close: "20:00" }],
+    slotDurationMin: 30,
+    bookingWindowDays: 30,
+    minNoticeMin: 30,
+  };
+
+  it("[002-CA-1] el alta guarda el rubro elegido", async () => {
+    for (const [i, rubro] of RUBROS.entries()) {
+      const pedido = { ...alta, slug: `nuevo-${i}`, adminPhone: `11 2222-444${i}`, rubro };
+      const local = await createTenant(tenantSchema.parse(pedido));
+      expect((await prisma.tenant.findUniqueOrThrow({ where: { id: local.id } })).rubro).toBe(rubro);
+    }
+  });
+
+  it("[002-CA-2] el alta sin rubro o con uno inválido da 400", async () => {
+    expect(await respuestaDe(tenantSchema, alta)).toEqual(RUBRO_INVALIDO);
+    expect(await respuestaDe(tenantSchema, { ...alta, rubro: "VETERINARIA" })).toEqual(RUBRO_INVALIDO);
+    expect(await respuestaDe(tenantSchema, { ...alta, rubro: "PELUQUERIA" })).toBeNull();
+  });
+
+  it("[002-CA-2] la configuración sin rubro o con uno inválido da 400", async () => {
+    expect(await respuestaDe(settingsSchema, datos)).toEqual(RUBRO_INVALIDO);
+    expect(await respuestaDe(settingsSchema, { ...datos, rubro: "" })).toEqual(RUBRO_INVALIDO);
+    expect(await respuestaDe(settingsSchema, { ...datos, rubro: "ESTETICA" })).toBeNull();
+  });
+
+  it("[002-CA-4] cambiar el rubro solo afecta al local del admin y no toca sus turnos", async () => {
+    const mio = await makeShop("uno");
+    const ajeno = await makeShop("dos");
+    const turno = await book(mio.tenant, { serviceId: mio.corte, barberId: mio.ana.id });
+    const contenido = async () => ({
+      turno: await prisma.appointment.findUniqueOrThrow({ where: { id: turno.id } }),
+      servicios: await prisma.service.findMany({ orderBy: { id: "asc" } }),
+      profesionales: await prisma.barber.findMany({ orderBy: { id: "asc" } }),
+    });
+    const antes = await contenido();
+
+    await updateSettings(mio.tenant, settingsSchema.parse({ ...datos, rubro: "PELUQUERIA" }));
+
+    expect((await prisma.tenant.findUniqueOrThrow({ where: { id: mio.tenant.id } })).rubro).toBe("PELUQUERIA");
+    expect((await prisma.tenant.findUniqueOrThrow({ where: { id: ajeno.tenant.id } })).rubro).toBe("BARBERIA");
+    expect(await contenido()).toEqual(antes);
   });
 });

@@ -66,6 +66,7 @@ afterAll(async () => {
 
 const settingsOf = (s: Shop) => ({
   name: s.tenant.name,
+  rubro: "BARBERIA" as const,
   address: s.tenant.address,
   whatsapp: s.tenant.whatsapp,
   weeklyHours: LUNES_A_SABADO,
@@ -546,6 +547,7 @@ describe("métricas", () => {
 describe("superadmin", () => {
   const nueva = {
     name: "Nueva",
+    rubro: "BARBERIA" as const,
     slug: "nueva",
     whatsapp: "11 2222-3333",
     adminName: "Dueño",

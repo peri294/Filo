@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { prisma } from "@/lib/db";
+import { rubroSchema } from "@/lib/admin-config";
 import { setStaffPassword } from "@/lib/auth";
 import { BookingError } from "@/lib/errors";
 import { normalizePhone } from "@/lib/format";
@@ -9,6 +10,7 @@ import { isValidSlug, RESERVED_SLUGS } from "@/lib/tenant";
 export const tenantSchema = z.object({
   name: z.string().trim().min(1, "Ingresá el nombre del local").max(80),
   slug: z.string().trim().toLowerCase(),
+  rubro: rubroSchema,
   whatsapp: z.string().trim().min(1, "Ingresá el WhatsApp del local"),
   adminName: z.string().trim().min(1, "Ingresá el nombre del admin").max(60),
   adminPhone: z.string().trim().min(1, "Ingresá el celular del admin"),
@@ -50,6 +52,7 @@ export async function createTenant(input: TenantInput) {
     data: {
       slug: input.slug,
       name: input.name,
+      rubro: input.rubro,
       whatsapp,
       staff: { create: { phone: adminPhone, passwordHash, name: input.adminName, role: "ADMIN" } },
     },

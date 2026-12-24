@@ -13,9 +13,9 @@ Cada tarea se hace con TDD (🔴 test que falla → 🟢 mínimo código → �
       `format`) y neutros en `superadmin` y `http` · Cubre: CA-5, CA-6, CA-7 · Test: `tests/rubros.test.ts` › "[002-CA-5]
       los errores de reserva de un centro de estética usan sus palabras", "[002-CA-6] los errores de una barbería son
       iguales a los de hoy", "[002-CA-7] en Mis turnos cada turno usa las palabras de su local"
-- [ ] **T4** — Rubro en el alta: `tenantSchema` y `createTenant` · Cubre: CA-1, CA-2 · Test: `tests/rubros.test.ts` ›
+- [x] **T4** — Rubro en el alta: `tenantSchema` y `createTenant` · Cubre: CA-1, CA-2 · Test: `tests/rubros.test.ts` ›
       "[002-CA-1] el alta guarda el rubro elegido", "[002-CA-2] el alta sin rubro o con uno inválido da 400"
-- [ ] **T5** — Rubro en Configuración: `settingsSchema` y `updateSettings` · Cubre: CA-2, CA-4 · Test:
+- [x] **T5** — Rubro en Configuración: `settingsSchema` y `updateSettings` · Cubre: CA-2, CA-4 · Test:
       `tests/rubros.test.ts` › "[002-CA-2] la configuración sin rubro o con uno inválido da 400", "[002-CA-4] cambiar el
       rubro solo afecta al local del admin y no toca sus turnos"
 - [ ] **T6** — Pantallas del local y de su panel: palabras, ícono y selector en Configuración · Cubre: CA-5 · Test:

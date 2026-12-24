@@ -5,8 +5,9 @@ import { useRouter } from "next/navigation";
 import { KeyRound, Loader2, Plus } from "lucide-react";
 import { request } from "@/components/admin-controls";
 import { FormMessage } from "@/components/admin-config-forms";
+import { RubroSelect } from "@/components/rubro-select";
 
-const EMPTY = { name: "", slug: "", whatsapp: "", adminName: "", adminPhone: "", adminPassword: "" };
+const EMPTY = { name: "", rubro: "", slug: "", whatsapp: "", adminName: "", adminPhone: "", adminPassword: "" };
 
 /** "Barbería Don Juan" → "barberia-don-juan" (sugerencia editable). */
 function slugify(name: string) {
@@ -62,6 +63,7 @@ export function CreateTenantForm() {
       </h2>
       <div className="grid gap-3 sm:grid-cols-2">
         {field("name", "Nombre de la barbería", { maxLength: 80 })}
+        <RubroSelect id="t-rubro" value={form.rubro} onChange={(rubro) => setForm((f) => ({ ...f, rubro }))} />
         <div>
           <label htmlFor="t-slug" className="label">
             Dirección web

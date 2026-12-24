@@ -105,6 +105,7 @@ Plataforma:
 | Superadmin | Nueva barbería | Nuevo local |
 | Nombre de la plataforma | Turnos Barbería | Filo |
 | Alta y Configuración | (no existe) | Rubro: Barbería, Peluquería o Centro de estética |
+| Configuración, debajo del rubro | (no existe) | Define las palabras que usan tu página y tu panel. |
 | Error del rubro | (no existe) | Elegí el rubro del local |
 
 ## Preguntas abiertas

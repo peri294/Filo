@@ -4,6 +4,7 @@ import { useId, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Loader2, Pencil, Plus } from "lucide-react";
 import { ActionButton, request } from "@/components/admin-controls";
+import { RubroSelect } from "@/components/rubro-select";
 import { WeekHoursFields, weekRowsFrom, weekRowsPayload } from "@/components/week-hours";
 import { formatPrice } from "@/lib/format";
 
@@ -27,6 +28,7 @@ export function FormMessage({ error, ok }: { error: string | null; ok?: string |
 
 export type SettingsValues = {
   name: string;
+  rubro: string;
   address: string;
   whatsapp: string;
   weeklyHours: string;
@@ -39,6 +41,7 @@ export function SettingsForm({ settings }: { settings: SettingsValues }) {
   const router = useRouter();
   const [form, setForm] = useState({
     name: settings.name,
+    rubro: settings.rubro,
     address: settings.address,
     whatsapp: settings.whatsapp,
     slotDurationMin: String(settings.slotDurationMin),
@@ -86,6 +89,10 @@ export function SettingsForm({ settings }: { settings: SettingsValues }) {
             Nombre
           </label>
           <input id="name" className="input" value={form.name} onChange={set("name")} maxLength={80} required />
+        </div>
+        <div className="sm:col-span-2">
+          <RubroSelect id="rubro" value={form.rubro} onChange={(rubro) => setForm((f) => ({ ...f, rubro }))} />
+          <p className="mt-1 text-xs text-muted">Define las palabras que usan tu página y tu panel.</p>
         </div>
         <div className="sm:col-span-2">
           <label htmlFor="address" className="label">
