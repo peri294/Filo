@@ -23,8 +23,8 @@ Seguir los pasos **en orden, sin saltear ninguno**:
    - Limpiar duplicación y nombres, respetando el estilo del código vecino. `npm test` tiene que seguir en verde.
    - Correr `npm run typecheck` y `npm run lint`.
 4. Marcar la tarea como hecha en `tareas.md`, anotar la sesión en la bitácora y resumir al dueño qué tests se
-   agregaron, cómo fallaron en rojo y qué código cambió. Proponer el mensaje de commit (`feat(<área>): …` o
-   `fix(<área>): …`) pero **no commitear sin que el dueño lo pida**.
+   agregaron, cómo fallaron en rojo y qué código cambió. Usar un mensaje de commit (`feat(<área>): …` o
+   `fix(<área>): …`) y commitear en la rama de trabajo.
 
 **Nunca relajar ni borrar un test existente para que pase el nuevo** (art. 7.4). Si un test viejo choca con la spec,
 frenar y preguntar al dueño cuál de los dos manda.
