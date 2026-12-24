@@ -1,6 +1,6 @@
 # Constitución del proyecto
 
-- **Versión:** 2.0.0
+- **Versión:** 2.1.0
 - **Vigente desde:** 2026-10-17
 - **Aprueba enmiendas:** solo el dueño del proyecto.
 
@@ -12,15 +12,22 @@ Las specs citan los artículos por número (por ejemplo "toca el 3.4").
 
 ## 1. Propósito y límites del producto
 
-**1.1** Es una plataforma de **turnos online para barberías en Argentina**, con varias barberías (cada una en
-`/<slug>`, con su panel y sus barberos) y **una sola cuenta de cliente** para todas.
-*Por qué:* el valor está en que reservar sea igual de fácil en cualquier local y que el cliente no tenga que crear
-una cuenta por barbería.
+**1.1** Es una plataforma de **turnos online para locales de belleza en Argentina**: barberías, peluquerías y centros
+de estética. Hay varios locales (cada uno en `/<slug>`, con su panel y sus profesionales) y **una sola cuenta de
+cliente** para todos. Sumar otro tipo de negocio necesita una enmienda.
+*Por qué:* el valor está en que reservar sea igual de fácil en cualquier local, sin crear una cuenta en cada uno. Los
+tres rubros comparten la forma de trabajar; un sistema para cualquier negocio competiría con los genéricos sin ser
+mejor en ninguno.
 
 **1.2** **No es** tienda, venta de productos, inventario, sistema contable ni red social. Una funcionalidad fuera
 de los turnos y de su gestión necesita una enmienda de este artículo.
 *Por qué:* el primer plan incluía venta de insumos y se sacó a propósito. Un producto chico y bien hecho le sirve
 más al barbero que uno grande a medias.
+
+**1.3** **Vocabulario.** Donde este documento dice "barbería" vale para cualquier local, y donde dice "barbero", para
+cualquier profesional. En pantalla, cada local usa las palabras de su rubro. En el código y en la base siguen los
+nombres actuales (`Barber`, `barberId`).
+*Por qué:* renombrar todo es mucho riesgo y el cliente no lo ve.
 
 ## 2. Principios de producto
 
@@ -109,6 +116,8 @@ Prisma usa un solo proveedor por esquema y los tests tienen que probar la misma 
 **5.4** Los **datos personales** (celulares, nombres, historial de turnos) se tratan bajo la Ley 25.326 de
 Protección de Datos Personales: se guarda solo lo necesario para dar el servicio y no se comparte con terceros
 salvo los proveedores que el servicio necesita (por ejemplo, el de SMS).
+**No se guardan datos de salud** (alergias, tratamientos médicos, fichas clínicas), tampoco en notas o campos libres.
+*Por qué:* la Ley 25.326 los trata como datos sensibles y exige cuidados que este producto no necesita asumir.
 *Pendiente de decisión del dueño:* si el cliente puede borrar su cuenta y cuánto tiempo se guarda el historial.
 
 **5.5** El `.env` y las credenciales nunca se commitean.
@@ -182,3 +191,4 @@ parche (1.0.1) si solo se aclara una redacción. Cada cambio se anota abajo.
 | 1.0.0 | 2026-10-17 | Primera versión, a partir de las reglas de `CLAUDE.md`, el README y el código. Se fija PostgreSQL para producción. |
 | 1.1.0 | 2026-10-18 | 7.3: el ID de un criterio en los tests lleva el número de spec (`[NNN-CA-n]`). 9.4: la guía de los agentes es `AGENTS.md` (antes `CLAUDE.md`). Aprobado por el dueño. |
 | 2.0.0 | 2026-10-20 | 5.2: PostgreSQL también en desarrollo y tests (se quita SQLite). 7.6: los tests tampoco usan la base de producción. Spec 001. Aprobado por el dueño. |
+| 2.1.0 | 2026-12-23 | 1.1: además de barberías, peluquerías y centros de estética. 1.3 (nuevo): vocabulario; el código y la base conservan los nombres actuales. 5.4: no se guardan datos de salud. Spec 002. Aprobado por el dueño. |

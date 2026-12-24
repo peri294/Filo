@@ -8,10 +8,12 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 <!-- END:nextjs-agent-rules -->
 
-# Turnos online para barberías (SaaS multi-barbería)
+# Turnos online para locales de belleza (SaaS multi-local)
 
-Plataforma de turnos para varias barberías (Argentina). Cada barbería tiene su página en `/<slug>`, su panel
-y barberos con agenda propia. Los clientes tienen una sola cuenta para todas las barberías.
+Plataforma de turnos para barberías, peluquerías y centros de estética (Argentina). Cada local tiene su página en
+`/<slug>`, su panel y profesionales con agenda propia. Los clientes tienen una sola cuenta para todos los locales.
+En esta guía y en el código, "barbería" y `Tenant` son cualquier local, y "barbero" y `Barber`, cualquier profesional
+(constitución 1.3).
 
 ## Puesta en marcha (local o en la nube)
 

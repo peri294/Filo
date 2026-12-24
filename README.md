@@ -1,6 +1,8 @@
-# Turnos online para barberías
+# Turnos online para locales de belleza
 
-Plataforma SaaS **multi-barbería** para reservar turnos online, pensada para Argentina. Cada barbería tiene su
+Plataforma SaaS **multi-local** para reservar turnos online en barberías, peluquerías y centros de estética, pensada
+para Argentina. Hoy las pantallas hablan de barberías: adaptarlas a cada rubro es la
+[spec 002](docs/specs/002-rubros/spec.md). Cada barbería tiene su
 página pública (`/<slug>`), un panel de gestión y barberos con agenda propia. Los clientes usan **una sola cuenta**,
 verificada por SMS, para reservar en cualquier barbería de la plataforma.
 
