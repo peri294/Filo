@@ -56,9 +56,10 @@ export async function makeClient(phone?: string) {
   return prisma.client.create({
     data: {
       phone: phone ?? `54911${String(40000000 + n)}`,
+      email: `cliente${n}@example.com`,
+      emailVerifiedAt: now,
       name: `Cliente ${n}`,
       passwordHash: "x",
-      phoneVerifiedAt: now,
       acceptedTermsAt: now,
     },
   });

@@ -1,6 +1,6 @@
 # Constitución del proyecto
 
-- **Versión:** 2.1.0
+- **Versión:** 3.0.0
 - **Vigente desde:** 2026-10-17
 - **Aprueba enmiendas:** solo el dueño del proyecto.
 
@@ -78,13 +78,14 @@ hora del servidor.
 
 ## 4. Seguridad y anti-abuso
 
-**4.1** **Límites de login:** cuentan solo los intentos **fallidos**, por IP y por celular. **Nunca un tope
-global.**
+**4.1** **Límites de login:** cuentan solo los intentos **fallidos**, por IP y por cuenta (el email o el
+celular con que se entra). **Nunca un tope global.**
 *Por qué:* un tope global dejaría que una sola persona bloquee el acceso de todos.
 
-**4.2** **SMS:** códigos de un solo uso, con vencimiento y con límites por celular, por IP y un tope diario
-(`OTP_DAILY_CAP`) contra el bombeo de SMS. Ningún flujo nuevo manda SMS sin pasar por `src/lib/otp.ts`.
-*Por qué:* cada SMS cuesta plata, y un atacante puede usar el sistema para mandar miles.
+**4.2** **Códigos por email:** de un solo uso, con vencimiento y con límites por email, por IP y un tope diario
+(`OTP_DAILY_CAP`). Ningún flujo nuevo manda códigos sin pasar por `src/lib/otp.ts`.
+*Por qué:* un atacante puede usar el sistema para llenar de mensajes a otros, agotar el cupo diario y arruinar la
+reputación del dominio.
 
 **4.3** **La IP solo es confiable en Vercel** (`x-real-ip`). Desplegar en otro lado exige adaptar `clientIp` al
 proxy de confianza que haya **antes** de salir a producción.
@@ -94,8 +95,8 @@ proxy de confianza que haya **antes** de salir a producción.
 viven en la base, con cookies `httpOnly` separadas para el personal y los clientes. **Cambiar la clave cierra las
 sesiones.**
 
-**4.5** **Recuperar la clave:** cada uno por SMS. Plan B jerárquico: el admin a sus barberos y el superadmin a los
-admins. Nadie recupera una cuenta de su mismo nivel o superior.
+**4.5** **Recuperar la clave:** cada uno con un código a su email. Plan B jerárquico: el admin a sus barberos y
+el superadmin a los admins. Nadie recupera una cuenta de su mismo nivel o superior.
 
 **4.6** Toda entrada de la API se valida con **Zod** antes de llegar a la lógica.
 
@@ -115,7 +116,7 @@ Prisma usa un solo proveedor por esquema y los tests tienen que probar la misma 
 
 **5.4** Los **datos personales** (celulares, nombres, historial de turnos) se tratan bajo la Ley 25.326 de
 Protección de Datos Personales: se guarda solo lo necesario para dar el servicio y no se comparte con terceros
-salvo los proveedores que el servicio necesita (por ejemplo, el de SMS).
+salvo los proveedores que el servicio necesita (por ejemplo, el de email).
 **No se guardan datos de salud** (alergias, tratamientos médicos, fichas clínicas), tampoco en notas o campos libres.
 *Por qué:* la Ley 25.326 los trata como datos sensibles y exige cuidados que este producto no necesita asumir.
 *Pendiente de decisión del dueño:* si el cliente puede borrar su cuenta y cuánto tiempo se guarda el historial.
@@ -192,3 +193,4 @@ parche (1.0.1) si solo se aclara una redacción. Cada cambio se anota abajo.
 | 1.1.0 | 2026-10-18 | 7.3: el ID de un criterio en los tests lleva el número de spec (`[NNN-CA-n]`). 9.4: la guía de los agentes es `AGENTS.md` (antes `CLAUDE.md`). Aprobado por el dueño. |
 | 2.0.0 | 2026-10-20 | 5.2: PostgreSQL también en desarrollo y tests (se quita SQLite). 7.6: los tests tampoco usan la base de producción. Spec 001. Aprobado por el dueño. |
 | 2.1.0 | 2026-12-23 | 1.1: además de barberías, peluquerías y centros de estética. 1.3 (nuevo): vocabulario; el código y la base conservan los nombres actuales. 5.4: no se guardan datos de salud. Spec 002. Aprobado por el dueño. |
+| 3.0.0 | 2026-12-24 | 4.2 y 4.5: los códigos y la recuperación de la clave van por email en lugar de SMS. 4.1: el límite de ingresos es por IP y por cuenta. 5.4: proveedor de email en lugar del de SMS. Spec 003. Aprobado por el dueño. |

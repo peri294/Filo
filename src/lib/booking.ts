@@ -1,7 +1,8 @@
 import { randomBytes, randomInt } from "node:crypto";
 import { Prisma, type Barber } from "@/generated/prisma/client";
-import { prisma, type Tenant } from "@/lib/db";
+import { isUniqueViolation, prisma, type Tenant } from "@/lib/db";
 import { BookingError } from "@/lib/errors";
+import { normalizePhone } from "@/lib/format";
 import { mayuscula, palabras } from "@/lib/rubros";
 import { parseWeeklyHours, type DayHours } from "@/lib/schedule";
 import { notTakingBookings } from "@/lib/tenant";
@@ -35,10 +36,6 @@ const MINUTE = 60_000;
 
 /** Lo mínimo del personal logueado que hace falta para chequear permisos sobre la agenda. */
 export type StaffScope = { role: string; tenantId: string | null; barberId: string | null };
-
-function isUniqueViolation(e: unknown) {
-  return e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002";
-}
 
 type Tx = Prisma.TransactionClient;
 
@@ -389,6 +386,19 @@ export async function listClientAppointments(clientId: string) {
   const upcoming = all.filter((a) => a.endsAt.getTime() > now && ACTIVE_STATUSES.includes(a.status)).reverse();
   const past = all.filter((a) => !upcoming.includes(a));
   return { upcoming, past };
+}
+
+/** El cliente corrige su celular: cambia en su cuenta y en sus turnos activos que no empezaron, para que el local lo ubique. */
+export async function updateClientPhone(clientId: string, rawPhone: string) {
+  const phone = normalizePhone(rawPhone);
+  if (!phone) throw new BookingError(400, "Ingresá un celular válido con código de área");
+  await prisma.$transaction([
+    prisma.client.update({ where: { id: clientId }, data: { phone } }),
+    prisma.appointment.updateMany({
+      where: { clientId, status: { in: ACTIVE_STATUSES }, startsAt: { gt: new Date() } },
+      data: { clientPhone: phone },
+    }),
+  ]);
 }
 
 // ---------- Panel de la barbería ----------

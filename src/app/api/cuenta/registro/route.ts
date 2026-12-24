@@ -3,7 +3,8 @@ import { registerClient } from "@/lib/auth";
 import { handleSameSite } from "@/lib/http";
 
 const schema = z.object({
-  phone: z.string().min(1).max(30),
+  email: z.string().min(1, "Ingresá tu email").max(300),
+  phone: z.string().min(1, "Ingresá tu celular").max(30),
   code: z
     .string()
     .trim()

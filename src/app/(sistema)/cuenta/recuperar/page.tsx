@@ -4,7 +4,7 @@ import { pageMetadata } from "../../../seo";
 
 export const metadata = pageMetadata({
   title: "Recuperar contraseña",
-  description: "Recuperá tu contraseña con un código por SMS.",
+  description: "Recuperá tu contraseña con un código por email.",
   noIndex: true,
 });
 
@@ -14,7 +14,7 @@ export default async function RecuperarPage({ searchParams }: PageProps<"/cuenta
     <div className="mx-auto max-w-md space-y-6">
       <div>
         <h1 className="font-display text-3xl uppercase">Recuperar contraseña</h1>
-        <p className="mt-1 text-sm text-muted">Te mandamos un código por SMS al celular de tu cuenta.</p>
+        <p className="mt-1 text-sm text-muted">Te mandamos un código al email de tu cuenta.</p>
       </div>
       <RecoverForm codeEndpoint="/api/cuenta/codigo" resetEndpoint="/api/cuenta/recuperar" redirectTo={volver} />
     </div>

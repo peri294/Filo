@@ -31,6 +31,13 @@ export function normalizePhone(phone: string): string | null {
   return /^[1-9]\d{9}$/.test(d) ? `549${d}` : null;
 }
 
+/** Lleva un email a un formato único (sin espacios alrededor y en minúsculas). Devuelve null si no es válido. */
+export function normalizeEmail(email: string): string | null {
+  const e = email.trim().toLowerCase();
+  if (e.length > 254) return null;
+  return /^[a-z0-9._%+'-]+@(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}$/.test(e) ? e : null;
+}
+
 export function whatsappLink(phone: string, text: string) {
   return `https://wa.me/${phone.replace(/\D/g, "")}?text=${encodeURIComponent(text)}`;
 }

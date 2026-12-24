@@ -19,8 +19,9 @@ export default function TerminosPage() {
       </p>
       <h2 className="font-semibold">2. Tu cuenta</h2>
       <p>
-        Para reservar necesitás una cuenta asociada a un celular que verificamos por SMS. Sos responsable de mantener tu
-        contraseña en secreto y de los turnos que se reserven con tu cuenta.
+        Para reservar necesitás una cuenta con un email que verificamos con un código, y un celular de contacto. Sos
+        responsable de que tus datos sean correctos, de mantener tu contraseña en secreto y de los turnos que se
+        reserven con tu cuenta.
       </p>
       <h2 className="font-semibold">3. Reservas, confirmación y cancelación</h2>
       <p>

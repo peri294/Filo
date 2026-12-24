@@ -19,6 +19,7 @@ import {
 } from "@/lib/time";
 import { ActionButton, BlockForm } from "@/components/admin-controls";
 import { LoginForm, LogoutButton } from "@/components/auth-forms";
+import { StaffEmail } from "@/components/staff-email";
 import { StatusScreen } from "@/components/status-screen";
 import { pageMetadata } from "../../seo";
 
@@ -52,7 +53,7 @@ export default async function PanelPage({ searchParams }: PageProps<"/panel">) {
           <h1 className="font-display text-3xl uppercase">Panel</h1>
           <p className="mt-1 text-sm text-muted">Para locales: ingresá con tu celular y contraseña.</p>
         </div>
-        <LoginForm endpoint="/api/panel/ingresar" redirectTo="/panel" recoverHref="/panel/recuperar" />
+        <LoginForm identity="phone" endpoint="/api/panel/ingresar" redirectTo="/panel" recoverHref="/panel/recuperar" />
       </div>
     );
   }
@@ -133,6 +134,8 @@ export default async function PanelPage({ searchParams }: PageProps<"/panel">) {
           <LogoutButton endpoint="/api/panel/salir" redirectTo="/panel" />
         </div>
       </div>
+
+      {!user.email && <StaffEmail current={null} />}
 
       {isAdmin && barbers.length > 1 && (
         <nav aria-label={`Filtrar por ${p.profesional}`} className="flex flex-wrap gap-2">
@@ -388,6 +391,8 @@ export default async function PanelPage({ searchParams }: PageProps<"/panel">) {
           </p>
         )
       )}
+
+      {user.email && <StaffEmail current={user.email} />}
     </div>
   );
 }

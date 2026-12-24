@@ -6,6 +6,7 @@ import { listClientAppointments } from "@/lib/booking";
 import { cancelReasonLabel, STATUS_LABEL } from "@/lib/format";
 import { formatLongDate, formatTime } from "@/lib/time";
 import { LogoutButton } from "@/components/auth-forms";
+import { ClientPhone } from "@/components/client-phone";
 import { pageMetadata } from "../../seo";
 
 export const metadata = pageMetadata({
@@ -57,10 +58,10 @@ export default async function CuentaPage() {
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between gap-2">
-        <div>
+        <div className="min-w-0">
           <h1 className="font-display text-3xl uppercase">Mis turnos</h1>
-          <p className="text-sm text-muted">
-            {client.name} · +{client.phone}
+          <p className="break-words text-sm text-muted">
+            {client.name} · {client.email}
           </p>
         </div>
         <LogoutButton endpoint="/api/cuenta/salir" redirectTo="/" />
@@ -91,6 +92,8 @@ export default async function CuentaPage() {
           </ul>
         </section>
       )}
+
+      <ClientPhone current={client.phone} />
     </div>
   );
 }

@@ -16,6 +16,7 @@ import {
   markAttendance,
   markClientNotified,
   releaseExpired,
+  updateClientPhone,
 } from "@/lib/booking";
 import { createBarber, deleteBarber, updateBarber, updateSettings } from "@/lib/admin-config";
 import { prisma } from "@/lib/db";
@@ -581,5 +582,52 @@ describe("utilidades", () => {
     expect(
       describeWeek('{"1":["09:00","20:00"],"2":["09:00","20:00"],"3":["09:00","20:00"],"6":["10:00","14:00"]}'),
     ).toEqual(["Lunes a Miércoles 09:00 a 20:00", "Sábado 10:00 a 14:00"]);
+  });
+});
+
+describe("datos de contacto del cliente", () => {
+  it("[003-CA-7] la agenda muestra el celular del cliente y no su email", async () => {
+    const client = await makeClient();
+    await book(shop.tenant, { serviceId: shop.corte, barberId: shop.ana.id }, { client });
+    const agenda = await getAgenda(adminOf(shop), shop.tenant, MIERCOLES);
+    expect(agenda.appointments).toHaveLength(1);
+    expect(agenda.appointments[0].clientPhone).toBe(client.phone);
+    expect(JSON.stringify(agenda)).not.toContain(client.email);
+  });
+
+  it("[003-CA-18] corregir el celular cambia la cuenta y los turnos activos que no empezaron", async () => {
+    const dos = await makeShop("dos");
+    const tres = await makeShop("tres");
+    const client = await makeClient("5491160000000");
+    const otro = await makeClient("5491160000000");
+    const en = (local: Shop, c: typeof client, time: string, date = MIERCOLES) =>
+      book(local.tenant, { serviceId: local.corte, barberId: local.ana.id, time, date }, { client: c });
+    const pasado = await en(shop, client, "09:00", LUNES);
+    await adminConfirm(adminOf(shop), pasado.id);
+    const cancelado = await en(dos, client, "10:00");
+    await cancelByClient(client.id, cancelado.accessToken);
+    const activo = await en(tres, client, "10:00");
+    await adminConfirm(adminOf(tres), activo.id);
+    const ajeno = await en(tres, otro, "11:00");
+
+    advance(2 * 60); // el primero ya empezó
+    await updateClientPhone(client.id, "11 6000-0001");
+
+    expect((await prisma.client.findUniqueOrThrow({ where: { id: client.id } })).phone).toBe("5491160000001");
+    expect((await prisma.client.findUniqueOrThrow({ where: { id: otro.id } })).phone).toBe("5491160000000");
+    const celular = async (id: string) =>
+      (await prisma.appointment.findUniqueOrThrow({ where: { id } })).clientPhone.slice(-1);
+    expect(await Promise.all([activo, pasado, cancelado, ajeno].map((a) => celular(a.id)))).toEqual([
+      "1",
+      "0",
+      "0",
+      "0",
+    ]);
+  });
+
+  it("[003-CA-18] un celular inválido no cambia nada", async () => {
+    const client = await makeClient("5491160000000");
+    await expectBookingError(updateClientPhone(client.id, "123"), 400);
+    expect((await prisma.client.findUniqueOrThrow({ where: { id: client.id } })).phone).toBe("5491160000000");
   });
 });

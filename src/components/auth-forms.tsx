@@ -3,9 +3,9 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { KeyRound, Loader2, LogIn, MessageSquareText, UserPlus } from "lucide-react";
+import { KeyRound, Loader2, LogIn, MailCheck, UserPlus } from "lucide-react";
 
-async function post(url: string, body: unknown): Promise<string | null> {
+export async function post(url: string, body: unknown): Promise<string | null> {
   try {
     const res = await fetch(url, {
       method: "POST",
@@ -19,7 +19,7 @@ async function post(url: string, body: unknown): Promise<string | null> {
   }
 }
 
-function FormError({ error }: { error: string | null }) {
+export function FormError({ error }: { error: string | null }) {
   return (
     <div aria-live="assertive">
       {error && <p className="rounded-xl border border-bad/40 bg-bad/10 p-3 text-sm text-bad">{error}</p>}
@@ -27,7 +27,7 @@ function FormError({ error }: { error: string | null }) {
   );
 }
 
-function PhoneField({
+export function EmailField({
   value,
   onChange,
   disabled,
@@ -35,6 +35,38 @@ function PhoneField({
   value: string;
   onChange: (v: string) => void;
   disabled?: boolean;
+}) {
+  return (
+    <div>
+      <label htmlFor="email" className="label">
+        Email
+      </label>
+      <input
+        id="email"
+        className="input"
+        type="email"
+        inputMode="email"
+        autoComplete="email"
+        autoCapitalize="none"
+        placeholder="nombre@ejemplo.com"
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        maxLength={254}
+        disabled={disabled}
+        required
+      />
+    </div>
+  );
+}
+
+export function PhoneField({
+  value,
+  onChange,
+  hint = "Con código de área, sin 0 ni 15.",
+}: {
+  value: string;
+  onChange: (v: string) => void;
+  hint?: string;
 }) {
   return (
     <div>
@@ -50,15 +82,14 @@ function PhoneField({
         placeholder="11 2345 6789"
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        disabled={disabled}
         required
       />
-      <p className="hint">Con código de área, sin 0 ni 15.</p>
+      <p className="hint">{hint}</p>
     </div>
   );
 }
 
-function PasswordField({
+export function PasswordField({
   id = "password",
   label = "Contraseña",
   value,
@@ -91,11 +122,11 @@ function PasswordField({
   );
 }
 
-function CodeField({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+export function CodeField({ value, onChange }: { value: string; onChange: (v: string) => void }) {
   return (
     <div>
       <label htmlFor="code" className="label">
-        Código que te llegó por SMS
+        Código que te llegó por email
       </label>
       <input
         id="code"
@@ -112,20 +143,22 @@ function CodeField({ value, onChange }: { value: string; onChange: (v: string) =
   );
 }
 
-/** Ingreso con celular y contraseña. Lo usan los clientes y el personal (cambia el endpoint). */
+/** Ingreso con contraseña. Los clientes entran con su email y el personal con su celular (`identity`). */
 export function LoginForm({
+  identity,
   endpoint,
   redirectTo,
   recoverHref,
   registerHref,
 }: {
+  identity: "email" | "phone";
   endpoint: string;
   redirectTo: string;
   recoverHref: string;
   registerHref?: string;
 }) {
   const router = useRouter();
-  const [phone, setPhone] = useState("");
+  const [account, setAccount] = useState("");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -134,7 +167,7 @@ export function LoginForm({
     e.preventDefault();
     setBusy(true);
     setError(null);
-    const err = await post(endpoint, { phone, password });
+    const err = await post(endpoint, { [identity]: account, password });
     if (err) {
       setError(err);
       setBusy(false);
@@ -146,7 +179,11 @@ export function LoginForm({
 
   return (
     <form onSubmit={submit} className="card space-y-4">
-      <PhoneField value={phone} onChange={setPhone} />
+      {identity === "email" ? (
+        <EmailField value={account} onChange={setAccount} />
+      ) : (
+        <PhoneField value={account} onChange={setAccount} />
+      )}
       <PasswordField value={password} onChange={setPassword} />
       <FormError error={error} />
       <button type="submit" className="btn-primary w-full" disabled={busy}>
@@ -170,15 +207,15 @@ export function LoginForm({
   );
 }
 
-/** Paso 1 de registro y recuperación: pedir el código por SMS. */
+/** Paso 1 de registro y recuperación: pedir el código por email. */
 function useCodeRequest(codeEndpoint: string, purpose: "SIGNUP" | "RESET") {
   const [sent, setSent] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  async function send(phone: string) {
+  async function send(email: string) {
     setBusy(true);
     setError(null);
-    const err = await post(codeEndpoint, { phone, purpose });
+    const err = await post(codeEndpoint, { email, purpose });
     setBusy(false);
     if (err) setError(err);
     else setSent(true);
@@ -186,11 +223,12 @@ function useCodeRequest(codeEndpoint: string, purpose: "SIGNUP" | "RESET") {
   return { sent, busy, error, setError, send, reset: () => setSent(false) };
 }
 
-/** Registro de clientes: celular → código por SMS → nombre, contraseña y términos. */
+/** Registro de clientes: email → código → nombre, celular, contraseña y términos. */
 export function RegisterForm({ redirectTo, loginHref }: { redirectTo: string; loginHref: string }) {
   const router = useRouter();
   const code = useCodeRequest("/api/cuenta/codigo", "SIGNUP");
   const [phone, setPhone] = useState("");
+  const [email, setEmail] = useState("");
   const [otp, setOtp] = useState("");
   const [name, setName] = useState("");
   const [password, setPassword] = useState("");
@@ -200,10 +238,10 @@ export function RegisterForm({ redirectTo, loginHref }: { redirectTo: string; lo
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
-    if (!code.sent) return code.send(phone);
+    if (!code.sent) return code.send(email);
     setBusy(true);
     setError(null);
-    const err = await post("/api/cuenta/registro", { phone, code: otp, name, password, acceptTerms: terms });
+    const err = await post("/api/cuenta/registro", { email, phone, code: otp, name, password, acceptTerms: terms });
     if (err) {
       setError(err);
       setBusy(false);
@@ -215,7 +253,7 @@ export function RegisterForm({ redirectTo, loginHref }: { redirectTo: string; lo
 
   return (
     <form onSubmit={submit} className="card space-y-4">
-      <PhoneField value={phone} onChange={setPhone} disabled={code.sent} />
+      <EmailField value={email} onChange={setEmail} disabled={code.sent} />
       {!code.sent ? (
         <>
           <FormError error={code.error} />
@@ -223,7 +261,7 @@ export function RegisterForm({ redirectTo, loginHref }: { redirectTo: string; lo
             {code.busy ? (
               <Loader2 className="size-4 animate-spin" aria-hidden />
             ) : (
-              <MessageSquareText className="size-4" aria-hidden />
+              <MailCheck className="size-4" aria-hidden />
             )}
             Enviarme el código
           </button>
@@ -231,9 +269,9 @@ export function RegisterForm({ redirectTo, loginHref }: { redirectTo: string; lo
       ) : (
         <>
           <p role="status" className="text-sm text-muted">
-            Si el número es correcto, te llega un SMS con un código de 6 números.{" "}
+            Si el email es correcto, te llega un código de 6 números. Si no lo ves, mirá en spam.{" "}
             <button type="button" className="text-ink underline underline-offset-2" onClick={code.reset}>
-              Cambiar número
+              Cambiar email
             </button>
           </p>
           <CodeField value={otp} onChange={setOtp} />
@@ -253,6 +291,11 @@ export function RegisterForm({ redirectTo, loginHref }: { redirectTo: string; lo
               required
             />
           </div>
+          <PhoneField
+            value={phone}
+            onChange={setPhone}
+            hint="Para que el local te pueda escribir por tu turno. Con código de área, sin 0 ni 15."
+          />
           <PasswordField value={password} onChange={setPassword} isNew />
           <label className="flex items-start gap-2 text-sm">
             <input
@@ -271,7 +314,7 @@ export function RegisterForm({ redirectTo, loginHref }: { redirectTo: string; lo
               <Link href="/privacidad" target="_blank" className="underline underline-offset-2">
                 política de privacidad
               </Link>
-              . Mis datos y turnos los ven los locales donde reservo.
+              . Mi nombre, mi celular y mis turnos los ven los locales donde reservo.
             </span>
           </label>
           <FormError error={error} />
@@ -295,7 +338,7 @@ export function RegisterForm({ redirectTo, loginHref }: { redirectTo: string; lo
   );
 }
 
-/** Recuperar la contraseña con un código por SMS. Para clientes y para el personal. */
+/** Recuperar la contraseña con un código por email. Para clientes y para el personal. */
 export function RecoverForm({
   codeEndpoint,
   resetEndpoint,
@@ -307,7 +350,7 @@ export function RecoverForm({
 }) {
   const router = useRouter();
   const code = useCodeRequest(codeEndpoint, "RESET");
-  const [phone, setPhone] = useState("");
+  const [email, setEmail] = useState("");
   const [otp, setOtp] = useState("");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
@@ -315,10 +358,10 @@ export function RecoverForm({
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
-    if (!code.sent) return code.send(phone);
+    if (!code.sent) return code.send(email);
     setBusy(true);
     setError(null);
-    const err = await post(resetEndpoint, { phone, code: otp, password });
+    const err = await post(resetEndpoint, { email, code: otp, password });
     if (err) {
       setError(err);
       setBusy(false);
@@ -330,7 +373,7 @@ export function RecoverForm({
 
   return (
     <form onSubmit={submit} className="card space-y-4">
-      <PhoneField value={phone} onChange={setPhone} disabled={code.sent} />
+      <EmailField value={email} onChange={setEmail} disabled={code.sent} />
       {!code.sent ? (
         <>
           <FormError error={code.error} />
@@ -338,7 +381,7 @@ export function RecoverForm({
             {code.busy ? (
               <Loader2 className="size-4 animate-spin" aria-hidden />
             ) : (
-              <MessageSquareText className="size-4" aria-hidden />
+              <MailCheck className="size-4" aria-hidden />
             )}
             Enviarme el código
           </button>
@@ -346,9 +389,9 @@ export function RecoverForm({
       ) : (
         <>
           <p role="status" className="text-sm text-muted">
-            Si hay una cuenta con ese número, te llega un SMS con un código de 6 números.{" "}
+            Si hay una cuenta con ese email, te llega un código de 6 números. Si no lo ves, mirá en spam.{" "}
             <button type="button" className="text-ink underline underline-offset-2" onClick={code.reset}>
-              Cambiar número
+              Cambiar email
             </button>
           </p>
           <CodeField value={otp} onChange={setOtp} />

@@ -3,7 +3,7 @@ import { resetPassword } from "@/lib/auth";
 import { handleSameSite } from "@/lib/http";
 
 const schema = z.object({
-  phone: z.string().min(1).max(30),
+  email: z.string().min(1, "Ingresá tu email").max(300),
   code: z
     .string()
     .trim()
@@ -13,7 +13,7 @@ const schema = z.object({
 
 export async function POST(request: Request) {
   return handleSameSite(request, async () => {
-    const { phone, code, password } = schema.parse(await request.json());
-    await resetPassword("STAFF", phone, code, password);
+    const { email, code, password } = schema.parse(await request.json());
+    await resetPassword("STAFF", email, code, password);
   });
 }

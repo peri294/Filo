@@ -17,7 +17,7 @@ export default async function RegistroPage({ searchParams }: PageProps<"/cuenta/
     <div className="mx-auto max-w-md space-y-6">
       <div>
         <h1 className="font-display text-3xl uppercase">Crear cuenta</h1>
-        <p className="mt-1 text-sm text-muted">Te mandamos un código por SMS para verificar tu celular.</p>
+        <p className="mt-1 text-sm text-muted">Te mandamos un código para verificar tu email.</p>
       </div>
       <RegisterForm redirectTo={volver} loginHref={`/cuenta/ingresar?volver=${encodeURIComponent(volver)}`} />
     </div>
