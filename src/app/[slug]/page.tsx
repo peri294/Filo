@@ -4,6 +4,7 @@ import { CalendarCheck, ChevronRight, Clock, ListChecks, MapPin, Users } from "l
 import { activeBarbers } from "@/lib/booking";
 import { prisma } from "@/lib/db";
 import { formatPrice } from "@/lib/format";
+import { palabras } from "@/lib/rubros";
 import { describeWeek } from "@/lib/schedule";
 import { findTenantBySlug } from "@/lib/tenant";
 import { pageMetadata } from "../seo";
@@ -13,7 +14,7 @@ export async function generateMetadata({ params }: PageProps<"/[slug]">) {
   if (!tenant) return {};
   return pageMetadata({
     siteName: tenant.name,
-    description: `Reservá tu turno en ${tenant.name}: elegí el servicio, el barbero y el horario.`,
+    description: `Reservá tu turno en ${tenant.name}: elegí el servicio, el ${palabras(tenant.rubro).profesional} y el horario.`,
   });
 }
 
@@ -29,7 +30,7 @@ export default async function TenantHome({ params }: PageProps<"/[slug]">) {
   return (
     <div className="space-y-10">
       <section className="pt-6 text-center">
-        <p className="text-sm tracking-[0.3em] text-brass uppercase">Barbería</p>
+        <p className="text-sm tracking-[0.3em] text-brass uppercase">{palabras(tenant.rubro).rubro}</p>
         <h1 className="mt-2 font-display text-4xl uppercase sm:text-6xl">{tenant.name}</h1>
         <p className="mx-auto mt-4 max-w-md text-muted">
           Elegí el servicio, con quién y el horario. Reservás en un minuto.

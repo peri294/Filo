@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { CheckCircle2, Loader2, MessageCircle, Timer } from "lucide-react";
+import { palabras } from "@/lib/rubros";
 
 function useCountdown(expiresAt: string | null) {
   const [now, setNow] = useState(() => Date.now());
@@ -20,6 +21,7 @@ function ErrorMessage({ children }: { children: React.ReactNode }) {
 
 export function TicketActions({
   token,
+  rubro,
   status,
   expiresAt,
   notified,
@@ -29,6 +31,7 @@ export function TicketActions({
   contactLink,
 }: {
   token: string;
+  rubro: string;
   status: string;
   expiresAt: string | null;
   notified: boolean;
@@ -38,6 +41,7 @@ export function TicketActions({
   contactLink: string;
 }) {
   const router = useRouter();
+  const { profesional } = palabras(rubro);
   const awaitingClient = status === "PENDIENTE_WHATSAPP" && !notified;
   const remaining = useCountdown(awaitingClient ? expiresAt : null);
   const [busy, setBusy] = useState<"notify" | "cancel" | null>(null);
@@ -129,8 +133,8 @@ export function TicketActions({
         <section className="card flex items-start gap-3 border-ok/30" role="status">
           <CheckCircle2 className="mt-0.5 size-5 shrink-0 text-ok" aria-hidden />
           <p className="text-sm">
-            Recibimos tu aviso. Guardamos tu horario unas horas para que el barbero lo confirme por WhatsApp. Si no te
-            responde, volvé a escribirle.
+            Recibimos tu aviso. Guardamos tu horario unas horas para que el {profesional} lo confirme por WhatsApp. Si
+            no te responde, volvé a escribirle.
           </p>
         </section>
       )}
@@ -180,11 +184,11 @@ export function TicketActions({
         ) : (
           <>
             <p className="text-sm text-muted">
-              Faltan menos de {cancelHours} horas, así que ya no se puede cancelar desde la web. Avisale al barbero por
-              WhatsApp.
+              Faltan menos de {cancelHours} horas, así que ya no se puede cancelar desde la web. Avisale al{" "}
+              {profesional} por WhatsApp.
             </p>
             <a href={contactLink} target="_blank" rel="noopener noreferrer" className="btn-ghost w-full">
-              <MessageCircle className="size-5 shrink-0" aria-hidden /> Escribir al barbero
+              <MessageCircle className="size-5 shrink-0" aria-hidden /> Escribir al {profesional}
               <span className="sr-only"> (se abre WhatsApp)</span>
             </a>
           </>

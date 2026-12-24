@@ -2,7 +2,7 @@ import { ImageResponse } from "next/og";
 import { BRAND_NAME } from "@/lib/brand";
 
 // Imagen que muestran WhatsApp, Instagram, etc. al compartir un link del sitio.
-export const alt = "Turnos online para barberías";
+export const alt = "Turnos online para barberías, peluquerías y centros de estética";
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 

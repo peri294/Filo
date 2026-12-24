@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Loader2 } from "lucide-react";
+import { mayuscula, palabras } from "@/lib/rubros";
 
 /** Llama a la API del panel. Devuelve el mensaje de error, o null si salió bien. */
 export async function request(url: string, method = "POST", body?: unknown) {
@@ -78,11 +79,13 @@ export function BlockForm({
   times,
   barbers,
   allowAll,
+  rubro,
 }: {
   date: string;
   times: string[];
   barbers: { id: string; name: string }[];
   allowAll: boolean;
+  rubro: string;
 }) {
   const router = useRouter();
   const [barberId, setBarberId] = useState(allowAll ? "any" : (barbers[0]?.id ?? ""));
@@ -114,7 +117,7 @@ export function BlockForm({
         {(allowAll || barbers.length > 1) && (
           <div className="col-span-2 sm:col-span-4">
             <label htmlFor="block-barber" className="label">
-              Barbero
+              {mayuscula(palabras(rubro).profesional)}
             </label>
             <select id="block-barber" className="input" value={barberId} onChange={(e) => setBarberId(e.target.value)}>
               {allowAll && <option value="any">Todos (cierra el local)</option>}

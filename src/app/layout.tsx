@@ -17,7 +17,7 @@ export const viewport: Viewport = {
 export const metadata: Metadata = {
   metadataBase: new URL(process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000"),
   title: { default: `${BRAND_NAME} · Turnos online`, template: `%s · ${BRAND_NAME}` },
-  description: "Turnos online para barberías: reservá en un minuto.",
+  description: "Turnos online para barberías, peluquerías y centros de estética: reservá en un minuto.",
   applicationName: BRAND_NAME,
 };
 

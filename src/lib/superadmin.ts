@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { prisma } from "@/lib/db";
+import { rubroSchema } from "@/lib/admin-config";
 import { setStaffPassword } from "@/lib/auth";
 import { BookingError } from "@/lib/errors";
 import { normalizePhone } from "@/lib/format";
@@ -7,8 +8,9 @@ import { hashPassword, passwordProblem } from "@/lib/passwords";
 import { isValidSlug, RESERVED_SLUGS } from "@/lib/tenant";
 
 export const tenantSchema = z.object({
-  name: z.string().trim().min(1, "Ingresá el nombre de la barbería").max(80),
+  name: z.string().trim().min(1, "Ingresá el nombre del local").max(80),
   slug: z.string().trim().toLowerCase(),
+  rubro: rubroSchema,
   whatsapp: z.string().trim().min(1, "Ingresá el WhatsApp del local"),
   adminName: z.string().trim().min(1, "Ingresá el nombre del admin").max(60),
   adminPhone: z.string().trim().min(1, "Ingresá el celular del admin"),
@@ -50,6 +52,7 @@ export async function createTenant(input: TenantInput) {
     data: {
       slug: input.slug,
       name: input.name,
+      rubro: input.rubro,
       whatsapp,
       staff: { create: { phone: adminPhone, passwordHash, name: input.adminName, role: "ADMIN" } },
     },
@@ -59,7 +62,7 @@ export async function createTenant(input: TenantInput) {
 /** Suspender cierra las sesiones del panel de esa barbería; sus turnos quedan guardados. */
 export async function setTenantActive(id: string, active: boolean) {
   const tenant = await prisma.tenant.findUnique({ where: { id } });
-  if (!tenant) throw new BookingError(404, "Barbería no encontrada");
+  if (!tenant) throw new BookingError(404, "Local no encontrado");
   await prisma.$transaction([
     prisma.tenant.update({ where: { id }, data: { active } }),
     ...(active ? [] : [prisma.session.deleteMany({ where: { staffUser: { tenantId: id } } })]),
@@ -69,6 +72,6 @@ export async function setTenantActive(id: string, active: boolean) {
 /** Plan B si el admin no puede recuperar la clave por SMS. */
 export async function resetTenantAdminPassword(tenantId: string, password: string) {
   const admin = await prisma.staffUser.findFirst({ where: { tenantId, role: "ADMIN" } });
-  if (!admin) throw new BookingError(404, "Esa barbería no tiene admin");
+  if (!admin) throw new BookingError(404, "Ese local no tiene admin");
   await setStaffPassword(admin.id, password);
 }

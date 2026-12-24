@@ -3,6 +3,7 @@ import { BookingError } from "@/lib/errors";
 import { prisma } from "@/lib/db";
 import { createAppointment, getAvailability, type CreateAppointmentInput } from "@/lib/booking";
 import type { Tenant } from "@/lib/db";
+import type { Rubro } from "@/lib/rubros";
 import { zonedInstant } from "@/lib/time";
 
 // Lunes 5/10/2026 a las 08:00 en Argentina (UTC-3). El local abre lunes a sábado de 09 a 20.
@@ -32,8 +33,10 @@ export async function resetDb() {
 export type Shop = Awaited<ReturnType<typeof makeShop>>;
 
 /** Barbería con dos barberos (Ana y Beto, todo el horario del local) y dos servicios. */
-export async function makeShop(slug = "uno") {
-  const tenant = await prisma.tenant.create({ data: { slug, name: `Barbería ${slug}`, whatsapp: "5491100000000" } });
+export async function makeShop(slug = "uno", rubro: Rubro = "BARBERIA") {
+  const tenant = await prisma.tenant.create({
+    data: { slug, name: `Barbería ${slug}`, whatsapp: "5491100000000", rubro },
+  });
   const corte = await prisma.service.create({
     data: { tenantId: tenant.id, name: "Corte", price: 12000, durationMin: 30 },
   });

@@ -11,11 +11,11 @@ export default function TerminosPage() {
   return (
     <article className="card space-y-4 text-sm leading-relaxed">
       <h1 className="font-display text-3xl uppercase">Términos y condiciones</h1>
-      <p className="text-muted">Última actualización: octubre de 2026.</p>
+      <p className="text-muted">Última actualización: diciembre de 2026.</p>
       <h2 className="font-semibold">1. Qué es {BRAND_NAME}</h2>
       <p>
-        {BRAND_NAME} es una plataforma para reservar turnos en barberías. Cada barbería es responsable de sus servicios,
-        precios, horarios y de la atención que brinda.
+        {BRAND_NAME} es una plataforma para reservar turnos en barberías, peluquerías y centros de estética. Cada local
+        es responsable de sus servicios, precios, horarios y de la atención que brinda.
       </p>
       <h2 className="font-semibold">2. Tu cuenta</h2>
       <p>
@@ -24,9 +24,9 @@ export default function TerminosPage() {
       </p>
       <h2 className="font-semibold">3. Reservas, confirmación y cancelación</h2>
       <p>
-        Las reservas con pago en efectivo quedan provisorias hasta que la barbería las confirma por WhatsApp. Podés
-        cancelar desde la web hasta 24 horas antes del turno; con menos anticipación, tenés que comunicarte con la
-        barbería.
+        Las reservas con pago en efectivo quedan provisorias hasta que el local las confirma por WhatsApp. Podés
+        cancelar desde la web hasta 24 horas antes del turno; con menos anticipación, tenés que comunicarte con el
+        local.
       </p>
       <h2 className="font-semibold">4. Uso correcto</h2>
       <p>

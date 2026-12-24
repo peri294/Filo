@@ -13,8 +13,8 @@ export default function PanelRecuperarPage() {
       <div>
         <h1 className="font-display text-3xl uppercase">Recuperar contraseña</h1>
         <p className="mt-1 text-sm text-muted">
-          Te mandamos un código por SMS al celular de tu usuario del panel. Si no te llega, pedile al admin de tu
-          barbería que te asigne una clave nueva.
+          Te mandamos un código por SMS al celular de tu usuario del panel. Si no te llega, pedile al admin de tu local
+          que te asigne una clave nueva.
         </p>
       </div>
       <RecoverForm codeEndpoint="/api/panel/codigo" resetEndpoint="/api/panel/recuperar" redirectTo="/panel" />

@@ -4,10 +4,11 @@ import { ChevronLeft } from "lucide-react";
 import { getCurrentStaff } from "@/lib/auth";
 import { formatPrice } from "@/lib/format";
 import { getMetrics } from "@/lib/metrics";
+import { palabras } from "@/lib/rubros";
 import { addDaysToKey, isDateKey, todayKey } from "@/lib/time";
 import { pageMetadata } from "../../../seo";
 
-export const metadata = pageMetadata({ title: "Métricas", description: "Métricas de la barbería.", noIndex: true });
+export const metadata = pageMetadata({ title: "Métricas", description: "Métricas del local.", noIndex: true });
 
 const DAYS = ["Dom", "Lun", "Mar", "Mié", "Jue", "Vie", "Sáb"];
 const RANGES = [
@@ -114,7 +115,7 @@ export default async function MetricasPage({ searchParams }: PageProps<"/panel/m
         </section>
         {m.barbers.length > 0 && (
           <section className="card space-y-3">
-            <h2 className="font-semibold">Turnos por barbero</h2>
+            <h2 className="font-semibold">Turnos por {palabras(user.tenant.rubro).profesional}</h2>
             <Bars rows={m.barbers.map((b) => ({ label: b.name, value: b.count }))} />
             <ul className="space-y-1 text-xs text-muted">
               {m.barbers.map((b) => (

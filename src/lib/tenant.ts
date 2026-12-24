@@ -1,6 +1,7 @@
 import { cache } from "react";
-import { prisma } from "@/lib/db";
+import { prisma, type Tenant } from "@/lib/db";
 import { BookingError } from "@/lib/errors";
+import { mayuscula, palabras } from "@/lib/rubros";
 
 /**
  * Único lugar donde se decide qué barbería corresponde a un pedido.
@@ -42,10 +43,18 @@ export const findTenantBySlug = cache(async (slug: string) => {
   return prisma.tenant.findUnique({ where: { slug } });
 });
 
+/** El local está suspendido: no recibe reservas. */
+export function notTakingBookings(tenant: Tenant) {
+  return new BookingError(
+    403,
+    `${mayuscula(palabras(tenant.rubro).esteLocal)} no está tomando turnos online por el momento`,
+  );
+}
+
 /** Barbería que puede recibir reservas; si no existe o está suspendida, tira el error correspondiente. */
 export async function requireActiveTenant(slug: string) {
   const tenant = await findTenantBySlug(slug);
-  if (!tenant) throw new BookingError(404, "No encontramos esa barbería");
-  if (!tenant.active) throw new BookingError(403, "Esta barbería no está tomando turnos online por el momento");
+  if (!tenant) throw new BookingError(404, "No encontramos ese local");
+  if (!tenant.active) throw notTakingBookings(tenant);
   return tenant;
 }

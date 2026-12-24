@@ -10,7 +10,7 @@ import { pageMetadata } from "../../seo";
 
 export const metadata = pageMetadata({
   title: "Superadmin",
-  description: "Administración de barberías.",
+  description: "Administración de locales.",
   noIndex: true,
 });
 
@@ -23,7 +23,7 @@ export default async function SuperadminPage() {
     <div className="space-y-6">
       <div className="flex items-center justify-between gap-2">
         <div>
-          <h1 className="font-display text-3xl uppercase">Barberías</h1>
+          <h1 className="font-display text-3xl uppercase">Locales</h1>
           <p className="text-sm text-muted">{tenants.length} en el sistema</p>
         </div>
         <LogoutButton endpoint="/api/panel/salir" redirectTo="/panel" />
@@ -34,7 +34,7 @@ export default async function SuperadminPage() {
       <section className="card space-y-3">
         <h2 className="font-semibold">Todas</h2>
         {tenants.length === 0 ? (
-          <p className="text-sm text-muted">Todavía no hay barberías.</p>
+          <p className="text-sm text-muted">Todavía no hay locales.</p>
         ) : (
           <ul className="space-y-2">
             {tenants.map((t) => {
@@ -46,12 +46,12 @@ export default async function SuperadminPage() {
                       {t.name}
                       {!t.active && (
                         <span className="rounded-full border border-bad/50 px-2 py-0.5 text-xs text-bad">
-                          Suspendida
+                          Suspendido
                         </span>
                       )}
                     </p>
                     <p className="text-muted">
-                      /{t.slug} · {t._count.barbers} barberos · {t._count.appointments} turnos
+                      /{t.slug} · {t._count.barbers} profesionales · {t._count.appointments} turnos
                     </p>
                     <p className="text-xs text-muted">
                       Admin: {admin ? `${admin.name} (+${admin.phone})` : "sin admin"} · WhatsApp +{t.whatsapp}

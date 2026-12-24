@@ -2,7 +2,9 @@ import { randomBytes, randomInt } from "node:crypto";
 import { Prisma, type Barber } from "@/generated/prisma/client";
 import { prisma, type Tenant } from "@/lib/db";
 import { BookingError } from "@/lib/errors";
+import { mayuscula, palabras } from "@/lib/rubros";
 import { parseWeeklyHours, type DayHours } from "@/lib/schedule";
+import { notTakingBookings } from "@/lib/tenant";
 import {
   addDaysToKey,
   formatTime,
@@ -151,7 +153,7 @@ async function candidateBarbers(tenant: Tenant, barberChoice: string) {
   const barbers = await activeBarbers(tenant.id);
   if (barberChoice === ANY_BARBER) return barbers;
   const barber = barbers.find((b) => b.id === barberChoice);
-  if (!barber) throw new BookingError(404, "Ese barbero no está disponible");
+  if (!barber) throw new BookingError(404, `Ese ${palabras(tenant.rubro).profesional} no está disponible`);
   return [barber];
 }
 
@@ -180,10 +182,12 @@ function generateCode() {
   return `TURN-${code}`;
 }
 
-const CLIENT_TAKEN = new BookingError(
-  409,
-  'Ya tenés un turno activo en esta barbería. Podés verlo o cancelarlo desde "Mis turnos".',
-);
+function clientTaken(tenant: Tenant) {
+  return new BookingError(
+    409,
+    `Ya tenés un turno activo en ${palabras(tenant.rubro).esteLocal}. Podés verlo o cancelarlo desde "Mis turnos".`,
+  );
+}
 
 export type CreateAppointmentInput = {
   serviceId: number;
@@ -215,7 +219,7 @@ export async function createAppointment(
   input: CreateAppointmentInput,
   clientIp: string,
 ) {
-  if (!tenant.active) throw new BookingError(403, "Esta barbería no está tomando turnos online por el momento");
+  if (!tenant.active) throw notTakingBookings(tenant);
   if (input.paymentMethod === "MERCADOPAGO") {
     throw new BookingError(400, "El pago con Mercado Pago todavía no está disponible");
   }
@@ -228,7 +232,7 @@ export async function createAppointment(
   const active = await prisma.appointment.count({
     where: { tenantId: tenant.id, clientId: client.id, status: { in: ACTIVE_STATUSES }, endsAt: { gt: now } },
   });
-  if (active > 0) throw CLIENT_TAKEN;
+  if (active > 0) throw clientTaken(tenant);
 
   const service = await findService(tenant, input.serviceId);
   const barbers = await candidateBarbers(tenant, input.barberId);
@@ -304,7 +308,7 @@ export async function createAppointment(
           where: { tenantId_clientId: { tenantId: tenant.id, clientId: client.id } },
         })
       ) {
-        throw CLIENT_TAKEN;
+        throw clientTaken(tenant);
       }
     }
   }
@@ -365,7 +369,7 @@ export async function cancelByClient(clientId: string, token: string) {
   if (!canSelfCancel(appt)) {
     throw new BookingError(
       400,
-      `Faltan menos de ${SELF_CANCEL_MIN_HOURS} horas para el turno. Para cancelarlo comunicate con la barbería por WhatsApp.`,
+      `Faltan menos de ${SELF_CANCEL_MIN_HOURS} horas para el turno. Para cancelarlo comunicate con ${palabras(appt.tenant.rubro).elLocal} por WhatsApp.`,
     );
   }
   // TODO(Mercado Pago): si el turno está pago, devolver el 100% antes de cancelar.
@@ -451,20 +455,22 @@ export async function createBlock(staff: StaffScope, tenant: Tenant, input: Bloc
   const { date, from, to } = input;
   if (!isDateKey(date) || !isTimeKey(from) || !isTimeKey(to)) throw new BookingError(400, "Datos inválidos");
 
+  const p = palabras(tenant.rubro);
   let barbers = await activeBarbers(tenant.id);
   if (input.barberId === ANY_BARBER) {
-    if (staff.role !== "ADMIN") throw new BookingError(403, "Solo el admin puede bloquear a todos los barberos");
+    if (staff.role !== "ADMIN")
+      throw new BookingError(403, `Solo el admin puede bloquear a todos los ${p.profesionales}`);
   } else {
     barbers = barbers.filter(
       (b) => b.id === input.barberId && canManage(staff, { tenantId: b.tenantId, barberId: b.id }),
     );
-    if (barbers.length === 0) throw new BookingError(404, "Barbero no encontrado");
+    if (barbers.length === 0) throw new BookingError(404, `${mayuscula(p.profesional)} no encontrado`);
   }
 
   const local = parseWeeklyHours(tenant.weeklyHours)[weekdayOf(date)];
   if (!local) throw new BookingError(400, "Ese día el local está cerrado");
   const hours = input.barberId === ANY_BARBER ? local : barberHours(tenant, barbers[0], date);
-  if (!hours) throw new BookingError(400, "Ese día el barbero no trabaja");
+  if (!hours) throw new BookingError(400, `Ese día el ${p.profesional} no trabaja`);
 
   const unit = tenant.slotDurationMin;
   const phase = minutesOf(hours.open) % unit;

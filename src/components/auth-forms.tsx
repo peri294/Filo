@@ -271,7 +271,7 @@ export function RegisterForm({ redirectTo, loginHref }: { redirectTo: string; lo
               <Link href="/privacidad" target="_blank" className="underline underline-offset-2">
                 política de privacidad
               </Link>
-              . Mis datos y turnos los ven las barberías donde reservo.
+              . Mis datos y turnos los ven los locales donde reservo.
             </span>
           </label>
           <FormError error={error} />

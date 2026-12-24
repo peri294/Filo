@@ -5,6 +5,7 @@ import { LOCK_UNIT_MIN, type StaffScope } from "@/lib/booking";
 import { BookingError } from "@/lib/errors";
 import { normalizePhone } from "@/lib/format";
 import { hashPassword, passwordProblem } from "@/lib/passwords";
+import { mayuscula, type Palabras, palabras, RUBROS } from "@/lib/rubros";
 import { serializeWeeklyHours, WEEK, type WeeklyHours } from "@/lib/schedule";
 import { isTimeKey, minutesOf } from "@/lib/time";
 
@@ -40,8 +41,11 @@ function toWeeklyHours(days: z.infer<typeof dayHoursSchema>[], unit: number): We
 
 // ---------- Datos del local ----------
 
+export const rubroSchema = z.enum(RUBROS, { error: "Elegí el rubro del local" });
+
 export const settingsSchema = z.object({
   name: z.string().trim().min(1, "Ingresá el nombre del local").max(80, "El nombre es muy largo"),
+  rubro: rubroSchema,
   address: z.string().trim().max(160, "La dirección es muy larga"),
   whatsapp: z.string().trim().min(1, "Ingresá el WhatsApp del local"),
   // Solo los días abiertos, cada uno con su horario.
@@ -96,6 +100,7 @@ export async function updateSettings(tenant: Tenant, input: SettingsInput) {
     where: { id: tenant.id },
     data: {
       name: input.name,
+      rubro: input.rubro,
       address: input.address,
       whatsapp,
       weeklyHours: serializeWeeklyHours(hours),
@@ -208,21 +213,23 @@ export async function deleteService(tenant: Tenant, id: number) {
 
 const loginSchema = z.object({ phone: z.string().trim().min(1), password: z.string() });
 
-export const barberSchema = z.object({
-  name: z.string().trim().min(1, "Ingresá el nombre del barbero").max(60, "El nombre es muy largo"),
-  // null = trabaja todo el horario del local.
-  weeklyHours: z.array(dayHoursSchema).max(7).nullable(),
-  sortOrder: z.number().int().min(0).max(999),
-  active: z.boolean().optional(),
-  // Usuario para que el barbero entre al panel (opcional).
-  login: loginSchema.optional(),
-  // El admin que lo crea también atiende: el barbero es él.
-  isMe: z.boolean().optional(),
-});
+/** Alta de quien atiende. Recibe las palabras del local para que los errores usen las suyas. */
+export const barberSchema = (p: Palabras) =>
+  z.object({
+    name: z.string().trim().min(1, `Ingresá el nombre del ${p.profesional}`).max(60, "El nombre es muy largo"),
+    // null = trabaja todo el horario del local.
+    weeklyHours: z.array(dayHoursSchema).max(7).nullable(),
+    sortOrder: z.number().int().min(0).max(999),
+    active: z.boolean().optional(),
+    // Usuario para que el barbero entre al panel (opcional).
+    login: loginSchema.optional(),
+    // El admin que lo crea también atiende: el barbero es él.
+    isMe: z.boolean().optional(),
+  });
 
-export const barberPatchSchema = barberSchema.omit({ login: true, isMe: true }).partial();
+export const barberPatchSchema = (p: Palabras) => barberSchema(p).omit({ login: true, isMe: true }).partial();
 
-export type BarberInput = z.infer<typeof barberSchema>;
+export type BarberInput = z.infer<ReturnType<typeof barberSchema>>;
 
 function barberHoursValue(tenant: Tenant, days: BarberInput["weeklyHours"]) {
   if (days === null) return null;
@@ -231,7 +238,7 @@ function barberHoursValue(tenant: Tenant, days: BarberInput["weeklyHours"]) {
 
 async function findBarber(tenant: Tenant, id: string) {
   const barber = await prisma.barber.findFirst({ where: { id, tenantId: tenant.id }, include: { user: true } });
-  if (!barber) throw new BookingError(404, "Barbero no encontrado");
+  if (!barber) throw new BookingError(404, `${mayuscula(palabras(tenant.rubro).profesional)} no encontrado`);
   return barber;
 }
 
@@ -259,8 +266,9 @@ async function newStaffLogin(login: z.infer<typeof loginSchema>) {
 
 export async function createBarber(tenant: Tenant, admin: { id: string; barberId: string | null }, input: BarberInput) {
   const weeklyHours = barberHoursValue(tenant, input.weeklyHours);
-  if (input.isMe && admin.barberId) throw new BookingError(409, "Ya figurás como barbero");
-  if (input.isMe && input.login) throw new BookingError(400, "Si el barbero sos vos, usás tu propio usuario");
+  const { profesional } = palabras(tenant.rubro);
+  if (input.isMe && admin.barberId) throw new BookingError(409, `Ya figurás como ${profesional}`);
+  if (input.isMe && input.login) throw new BookingError(400, `Si el ${profesional} sos vos, usás tu propio usuario`);
   const login = input.login ? await newStaffLogin(input.login) : null;
 
   return prisma.$transaction(async (tx) => {
@@ -284,7 +292,7 @@ export async function createBarber(tenant: Tenant, admin: { id: string; barberId
   });
 }
 
-export async function updateBarber(tenant: Tenant, id: string, input: z.infer<typeof barberPatchSchema>) {
+export async function updateBarber(tenant: Tenant, id: string, input: z.infer<ReturnType<typeof barberPatchSchema>>) {
   const barber = await findBarber(tenant, id);
   const data = {
     name: input.name,
@@ -330,7 +338,10 @@ export async function deleteBarber(tenant: Tenant, staff: StaffScope, id: string
   if (staff.barberId === id) throw new BookingError(409, "No podés borrarte a vos mismo");
   const count = await prisma.appointment.count({ where: { barberId: id } });
   if (count > 0)
-    throw new BookingError(409, "Este barbero tiene turnos registrados: no se puede borrar, solo desactivar");
+    throw new BookingError(
+      409,
+      `Este ${palabras(tenant.rubro).profesional} tiene turnos registrados: no se puede borrar, solo desactivar`,
+    );
   await prisma.$transaction([
     ...(barber.user ? [prisma.staffUser.delete({ where: { id: barber.user.id } })] : []),
     prisma.barber.delete({ where: { id } }),

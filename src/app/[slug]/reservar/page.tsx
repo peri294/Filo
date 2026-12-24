@@ -2,6 +2,7 @@ import { notFound, redirect } from "next/navigation";
 import { getCurrentClient } from "@/lib/auth";
 import { activeBarbers, bookableDates } from "@/lib/booking";
 import { prisma } from "@/lib/db";
+import { mayuscula, palabras } from "@/lib/rubros";
 import { findTenantBySlug } from "@/lib/tenant";
 import { formatLongDate, formatShortDay, zonedInstant } from "@/lib/time";
 import { BookingWizard } from "@/components/booking-wizard";
@@ -13,7 +14,7 @@ export async function generateMetadata({ params }: PageProps<"/[slug]/reservar">
   return pageMetadata({
     title: "Reservar turno",
     siteName: tenant.name,
-    description: `Elegí servicio, barbero, día y horario en ${tenant.name}.`,
+    description: `Elegí servicio, ${palabras(tenant.rubro).profesional}, día y horario en ${tenant.name}.`,
   });
 }
 
@@ -47,7 +48,9 @@ export default async function ReservarPage({ params, searchParams }: PageProps<"
         <p className="mt-1 text-sm text-muted">Hola, {client.name.split(" ")[0]}. Son unos pasos cortos.</p>
       </div>
       {barbers.length === 0 || services.length === 0 ? (
-        <p className="card text-sm text-muted">Esta barbería todavía no tiene turnos disponibles para reservar.</p>
+        <p className="card text-sm text-muted">
+          {mayuscula(palabras(tenant.rubro).esteLocal)} todavía no tiene turnos disponibles para reservar.
+        </p>
       ) : (
         <BookingWizard
           slug={tenant.slug}
