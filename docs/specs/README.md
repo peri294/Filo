@@ -9,6 +9,7 @@ Una carpeta por funcionalidad o cambio de comportamiento, numerada: `NNN-nombre-
 | 001 | [PostgreSQL en producción y despliegue en Vercel](001-postgres-produccion/spec.md) | Implementada |
 | 002 | [Rubros: barbería, peluquería y estética](002-rubros/spec.md) | Implementada |
 | 003 | [Códigos por email en lugar de SMS](003-codigos-por-email/spec.md) | Implementada |
+| 004 | [Turnos cargados por el local](004-turnos-a-mano/spec.md) | Borrador |
 
 ## Próximas
 
