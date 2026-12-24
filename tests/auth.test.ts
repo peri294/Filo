@@ -11,11 +11,13 @@ vi.mock("next/headers", () => ({
 }));
 
 import {
+  confirmStaffEmail,
   getCurrentClient,
   getCurrentStaff,
   loginClient,
   loginStaff,
   registerClient,
+  requestStaffEmail,
   requireStaff,
   resetPassword,
 } from "@/lib/auth";
@@ -273,8 +275,8 @@ describe("recuperación de contraseña", () => {
     for (const [k, v] of viejaSesion) jar.set(k, v);
     expect(await getCurrentClient()).toBeNull();
     jar.clear();
-    expect(await loginClient(PHONE, "clave-segura", "1.1.1.1")).toMatch(/incorrectos/);
-    expect(await loginClient(PHONE, "clave-nueva-1", "1.1.1.1")).toBeNull();
+    expect(await loginClient(EMAIL, "clave-segura", "1.1.1.1")).toMatch(/incorrectos/);
+    expect(await loginClient(EMAIL, "clave-nueva-1", "1.1.1.1")).toBeNull();
   });
 
   it("[003-CA-4] recupera la clave con el email escrito distinto", async () => {
@@ -293,7 +295,7 @@ describe("recuperación de contraseña", () => {
     await resetPassword("STAFF", EMAIL, lastCode()!, "clave-barbero-2");
     expect((await getCurrentStaff())?.role).toBe("BARBER");
     expect(await loginStaff(PHONE, "clave-barbero-2", "1.1.1.1")).toBeNull();
-    expect(await loginClient(PHONE, "clave-segura", "1.1.1.1")).toBeNull(); // la de cliente no cambió
+    expect(await loginClient(EMAIL, "clave-segura", "1.1.1.1")).toBeNull(); // la de cliente no cambió
   });
 
   it("[003-CA-12] el personal sin email confirmado no recibe nada y la respuesta no lo revela", async () => {
@@ -302,6 +304,114 @@ describe("recuperación de contraseña", () => {
     expect(devOutbox).toHaveLength(0);
     await expectBookingError(resetPassword("STAFF", EMAIL, "123456", "clave-barbero-2"), 400);
     expect(await loginStaff(PHONE, "clave-barbero", "1.1.1.1")).toBeNull();
+  });
+});
+
+describe("login de clientes", () => {
+  it("[003-CA-5] entra con email y clave, y el error no revela si la cuenta existe", async () => {
+    const client = await signUp();
+    jar.clear();
+    const claveMala = await loginClient(EMAIL, "mala", "1.1.1.1");
+    expect(claveMala).toBe("Email o contraseña incorrectos");
+    expect(await loginClient(OTRO, "mala", "1.1.1.1")).toBe(claveMala);
+    expect(await loginClient(PHONE, "clave-segura", "1.1.1.1")).toBe(claveMala); // con el celular ya no se entra
+    expect(await getCurrentClient()).toBeNull();
+    expect(await loginClient(EMAIL, "clave-segura", "1.1.1.1")).toBeNull();
+    expect((await getCurrentClient())?.id).toBe(client.id);
+  });
+
+  it("[003-CA-4] entra con el email escrito con mayúsculas y espacios", async () => {
+    await signUp();
+    expect(await loginClient(" LAURA@Example.com ", "clave-segura", "1.1.1.1")).toBeNull();
+  });
+
+  it("[003-CA-6] 5 fallos con el mismo email lo frenan solo a él", async () => {
+    await signUp();
+    await signUp({ email: OTRO, phone: "11 6000-0001" });
+    for (let i = 0; i < 5; i++) expect(await loginClient(EMAIL, "mala", `3.3.3.${i}`)).toMatch(/incorrectos/);
+    expect(await loginClient(EMAIL, "clave-segura", "4.4.4.4")).toMatch(/Demasiados intentos/);
+    expect(await loginClient(OTRO, "clave-segura", "4.4.4.4")).toBeNull();
+    advance(16);
+    expect(await loginClient(EMAIL, "clave-segura", "4.4.4.4")).toBeNull();
+  });
+
+  it("[003-CA-6] 10 fallos desde una IP la frenan solo a ella", async () => {
+    await signUp();
+    for (let i = 0; i < 10; i++)
+      expect(await loginClient(`c${i}@example.com`, "mala", "6.6.6.6")).toMatch(/incorrectos/);
+    expect(await loginClient(EMAIL, "clave-segura", "6.6.6.6")).toMatch(/Demasiados intentos/);
+    expect(await loginClient(EMAIL, "clave-segura", "7.7.7.7")).toBeNull();
+  });
+});
+
+describe("celular de contacto", () => {
+  it("[003-CA-17] dos cuentas pueden tener el mismo celular", async () => {
+    const una = await signUp();
+    const otra = await signUp({ email: OTRO });
+    expect(otra.id).not.toBe(una.id);
+    expect(otra.phone).toBe(una.phone);
+  });
+});
+
+describe("email del personal", () => {
+  it("[003-CA-10] el personal confirma su email y queda solo en su usuario", async () => {
+    const ana = await makeStaff();
+    const admin = await prisma.staffUser.create({
+      data: { phone: "5491160000009", passwordHash: "x", name: "Admin", role: "ADMIN", tenantId: ana.tenantId },
+    });
+    await requestStaffEmail(ana, " Ana@Example.com ", "clave-barbero", "1.1.1.1");
+    expect((await prisma.staffUser.findUniqueOrThrow({ where: { id: ana.id } })).email).toBeNull(); // falta confirmar
+    await expectBookingError(confirmStaffEmail(ana.id, "ana@example.com", "000000x"), 400);
+    await confirmStaffEmail(ana.id, "ana@example.com", lastCode("ana@example.com")!);
+    expect((await prisma.staffUser.findUniqueOrThrow({ where: { id: ana.id } })).email).toBe("ana@example.com");
+    expect((await prisma.staffUser.findUniqueOrThrow({ where: { id: admin.id } })).email).toBeNull();
+  });
+
+  it("[003-CA-10] con la clave actual incorrecta no sale el código, y a los 5 fallos se frena", async () => {
+    const ana = await makeStaff();
+    for (let i = 0; i < 5; i++) await expectBookingError(requestStaffEmail(ana, EMAIL, "mala", `3.3.3.${i}`), 400);
+    await expectBookingError(requestStaffEmail(ana, EMAIL, "clave-barbero", "4.4.4.4"), 429);
+    expect(devOutbox).toHaveLength(0);
+  });
+
+  it("[003-CA-10] un email de otro usuario del panel no se guarda ni se revela", async () => {
+    const ana = await makeStaff();
+    await prisma.staffUser.create({
+      data: { phone: "5491160000009", email: EMAIL, passwordHash: "x", name: "S", role: "SUPERADMIN" },
+    });
+    await expect(requestStaffEmail(ana, EMAIL, "clave-barbero", "1.1.1.1")).resolves.toBeUndefined();
+    expect(devOutbox).toHaveLength(1); // se le avisa al dueño del email, sin código
+    expect(lastCode()).toBeUndefined();
+    await expectBookingError(confirmStaffEmail(ana.id, EMAIL, "123456"), 400);
+  });
+
+  it("[003-CA-10] si dos usuarios confirman el mismo email, queda en el primero y el otro ve un código inválido", async () => {
+    const ana = await makeStaff();
+    const beto = await prisma.staffUser.create({
+      data: {
+        phone: "5491160000009",
+        passwordHash: await hashPassword("clave-beto-1"),
+        name: "Beto",
+        role: "ADMIN",
+        tenantId: ana.tenantId,
+      },
+    });
+    await requestStaffEmail(ana, EMAIL, "clave-barbero", "1.1.1.1");
+    const codigoAna = lastCode()!;
+    advance(2);
+    await requestStaffEmail(beto, EMAIL, "clave-beto-1", "1.1.1.1");
+    await confirmStaffEmail(ana.id, EMAIL, codigoAna);
+    const error = await expectBookingError(confirmStaffEmail(beto.id, EMAIL, lastCode()!), 400);
+    expect(error.message).toMatch(/código es incorrecto o venció/);
+  });
+
+  it("[003-CA-10] el código que pidió un usuario no le sirve a otro", async () => {
+    const ana = await makeStaff();
+    const beto = await prisma.staffUser.create({
+      data: { phone: "5491160000009", passwordHash: "x", name: "Beto", role: "ADMIN", tenantId: ana.tenantId },
+    });
+    await requestStaffEmail(ana, EMAIL, "clave-barbero", "1.1.1.1");
+    await expectBookingError(confirmStaffEmail(beto.id, EMAIL, lastCode()!), 400);
   });
 });
 
@@ -400,6 +510,6 @@ describe("datos que no hace falta guardar", () => {
     advance(16);
     await loginStaff("11 6200-0004", "mala", "5.5.5.8");
     const claves = (await prisma.rateLimit.findMany()).map((r) => r.key);
-    expect(claves.sort()).toEqual(["login:staff:ip:5.5.5.8", "login:staff:phone:5491162000004"]);
+    expect(claves.sort()).toEqual(["login:staff:account:5491162000004", "login:staff:ip:5.5.5.8"]);
   });
 });

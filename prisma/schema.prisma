@@ -80,8 +80,7 @@ model Client {
   id              String        @id @default(cuid())
   email           String        @unique // Con el que entra, verificado con un código (normalizeEmail)
   emailVerifiedAt DateTime
-  phone           String        @unique // 549 + 10 dígitos
-  phoneVerifiedAt DateTime
+  phone           String // De contacto, sin verificar: 549 + 10 dígitos. Puede repetirse entre cuentas
   passwordHash    String
   name            String
   acceptedTermsAt DateTime

@@ -6,8 +6,10 @@ import { canSendEmail, sendEmail } from "@/lib/email";
 import { normalizeEmail } from "@/lib/format";
 import { consume, purgeExpiredLimits } from "@/lib/rate-limit";
 
-/** Códigos de 6 dígitos por email para verificarlo al registrarse y para recuperar la clave. */
-export type OtpPurpose = "SIGNUP" | "RESET_CLIENT" | "RESET_STAFF";
+/** Códigos de 6 dígitos por email para verificarlo y para recuperar la clave. */
+export type OtpPurpose = "SIGNUP" | "RESET_CLIENT" | "RESET_STAFF" | StaffEmailPurpose;
+/** Lleva el id del usuario del panel que lo pidió: el código de uno no le sirve a otro. */
+type StaffEmailPurpose = `VERIFY_STAFF:${string}`;
 
 const CODE_TTL_MS = 10 * 60_000;
 export const MAX_CODE_ATTEMPTS = 5;
@@ -21,11 +23,13 @@ function hashCode(email: string, purpose: OtpPurpose, code: string) {
 }
 
 async function accountExists(email: string, purpose: OtpPurpose) {
+  if (purpose.startsWith("VERIFY_STAFF:")) return !!(await prisma.staffUser.findUnique({ where: { email } }));
   if (purpose === "RESET_STAFF") return !!(await prisma.staffUser.findFirst({ where: { email, active: true } }));
   return !!(await prisma.client.findUnique({ where: { email } }));
 }
 
 export const INVALID_EMAIL = new BookingError(400, "Ingresá un email válido");
+export const INVALID_CODE = new BookingError(400, "El código es incorrecto o venció. Pedí uno nuevo.");
 const TOO_MANY = new BookingError(429, "Pediste demasiados códigos. Esperá un rato y probá de nuevo.");
 const UNAVAILABLE = new BookingError(503, "No podemos mandar códigos en este momento. Probá más tarde.");
 
@@ -48,21 +52,29 @@ async function sendCode(email: string, purpose: OtpPurpose) {
   });
 }
 
-/** Registro: siempre sale un email, así que un error se puede mostrar sin revelar si la cuenta existe. */
-async function sendSignupEmail(email: string) {
-  const exists = await accountExists(email, "SIGNUP");
+/**
+ * Verificar un email nuevo (registro, o el del personal): siempre sale un email, así que un error se puede mostrar sin
+ * revelar si ya está en uso. Si lo está, se le avisa a su dueño por email y no en la web.
+ */
+async function sendNewEmail(email: string, purpose: "SIGNUP" | StaffEmailPurpose) {
+  const taken = await accountExists(email, purpose);
   if (!(await consumeDailyCap())) throw UNAVAILABLE;
   try {
-    // Un email que ya tiene cuenta: se le avisa a su dueño por email, no en la web.
-    if (exists)
+    if (!taken) await sendCode(email, purpose);
+    else if (purpose === "SIGNUP")
       await sendEmail({
         to: email,
         subject: `Ya tenés una cuenta en ${BRAND_NAME}`,
         text: 'Ya tenés una cuenta con este email. Si no recordás la clave, usá "Olvidé mi contraseña".',
       });
-    else await sendCode(email, "SIGNUP");
+    else
+      await sendEmail({
+        to: email,
+        subject: `Tu email ya está en uso en ${BRAND_NAME}`,
+        text: "Quisieron usar este email en otro usuario del panel, pero ya está en el tuyo. No hace falta que hagas nada.",
+      });
   } catch (e) {
-    console.error("No se pudo mandar el email de registro:", e instanceof Error ? e.message : e);
+    console.error("No se pudo mandar el email de verificación:", e instanceof Error ? e.message : e);
     throw UNAVAILABLE;
   }
 }
@@ -106,33 +118,32 @@ export async function requestCode(
   if (!(await consume(`otp:day:${email}`, 5, DAY))) throw TOO_MANY;
   await purgeExpired();
 
-  if (purpose === "SIGNUP") await sendSignupEmail(email);
-  else await defer(() => sendResetEmail(email, purpose));
+  if (purpose === "RESET_CLIENT" || purpose === "RESET_STAFF") await defer(() => sendResetEmail(email, purpose));
+  else await sendNewEmail(email, purpose);
 }
 
 /** Verifica y consume el código. Tira 400 si es incorrecto, vencido o ya usado. */
 export async function verifyCode(email: string, purpose: OtpPurpose, code: string) {
-  const invalid = new BookingError(400, "El código es incorrecto o venció. Pedí uno nuevo.");
   const otp = await prisma.otpCode.findFirst({
     where: { email, purpose, usedAt: null, expiresAt: { gt: new Date() } },
     orderBy: { createdAt: "desc" },
   });
-  if (!otp) throw invalid;
+  if (!otp) throw INVALID_CODE;
 
   // El intento se cuenta antes de comparar y solo si queda alguno: así los simultáneos no pasan todos juntos.
   const { count: allowed } = await prisma.otpCode.updateMany({
     where: { id: otp.id, usedAt: null, attempts: { lt: MAX_CODE_ATTEMPTS } },
     data: { attempts: { increment: 1 } },
   });
-  if (allowed === 0) throw invalid;
+  if (allowed === 0) throw INVALID_CODE;
 
   const given = Buffer.from(hashCode(email, purpose, code.trim()));
   const expected = Buffer.from(otp.codeHash);
-  if (given.length !== expected.length || !timingSafeEqual(given, expected)) throw invalid;
+  if (given.length !== expected.length || !timingSafeEqual(given, expected)) throw INVALID_CODE;
   // Marcarlo usado de forma atómica: si dos pedidos llegan juntos, solo uno lo consume.
   const { count } = await prisma.otpCode.updateMany({
     where: { id: otp.id, usedAt: null },
     data: { usedAt: new Date() },
   });
-  if (count === 0) throw invalid;
+  if (count === 0) throw INVALID_CODE;
 }

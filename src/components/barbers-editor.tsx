@@ -146,7 +146,7 @@ function AccessForm({ barber, rubro, onDone }: { barber: BarberValues; rubro: st
     <form onSubmit={submit} className="space-y-3 rounded-xl border border-line p-3">
       <p className="text-sm text-muted">
         {hasUser
-          ? "Clave nueva para su usuario. Usalo solo si no puede recuperarla por SMS: se le cierran las sesiones abiertas."
+          ? "Clave nueva para su usuario. Usalo solo si no puede recuperarla por email: se le cierran las sesiones abiertas."
           : `Con un usuario, el ${profesional} entra al panel y ve su agenda y sus métricas.`}
       </p>
       {!hasUser && (

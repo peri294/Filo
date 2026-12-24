@@ -69,7 +69,7 @@ export async function setTenantActive(id: string, active: boolean) {
   ]);
 }
 
-/** Plan B si el admin no puede recuperar la clave por SMS. */
+/** Plan B si el admin no puede recuperar la clave por email. */
 export async function resetTenantAdminPassword(tenantId: string, password: string) {
   const admin = await prisma.staffUser.findFirst({ where: { tenantId, role: "ADMIN" } });
   if (!admin) throw new BookingError(404, "Ese local no tiene admin");

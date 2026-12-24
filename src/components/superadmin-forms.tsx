@@ -102,7 +102,7 @@ export function CreateTenantForm() {
   );
 }
 
-/** Plan B: clave nueva para el admin que no puede recuperarla por SMS. */
+/** Plan B: clave nueva para el admin que no puede recuperarla por email. */
 export function ResetAdminPassword({ tenantId }: { tenantId: string }) {
   const [open, setOpen] = useState(false);
   const [password, setPassword] = useState("");

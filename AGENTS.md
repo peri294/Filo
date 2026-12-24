@@ -25,7 +25,7 @@ npx prisma db seed            # superadmin + barbería "demo" con 2 barberos (cl
 npm run dev                   # http://localhost:3000 · /demo · /panel · /cuenta
 ```
 
-Sin TWILIO_* configurado, fuera de producción los códigos SMS se escriben en la consola del servidor.
+Sin RESEND_API_KEY y EMAIL_FROM, fuera de producción los códigos por email se escriben en la consola del servidor.
 
 Chequeos antes de dar algo por terminado: `npm run check` (= `format:check` + `typecheck` + `lint` + `specs` + `test` + `build`).
 Antes de commitear, `npm run format` deja el código con el formato de Prettier. Node 24 (`.nvmrc`; npm falla con otra versión).
@@ -93,11 +93,12 @@ dejar `npm run check` en verde o explicar por qué no.
 
 ## Roles y rutas
 
-- **Cliente** (`Client`): cuenta global con celular verificado por SMS. `/cuenta` (mis turnos), `/cuenta/ingresar`,
+- **Cliente** (`Client`): cuenta global con email verificado por código; el celular es de contacto y puede repetirse. `/cuenta` (mis turnos), `/cuenta/ingresar`,
   `/cuenta/registro`, `/cuenta/recuperar`. Reservar exige sesión.
 - **Barbería** (`Tenant`): páginas públicas en `src/app/[slug]/` (inicio, `reservar`, `turno/[token]`).
 - **Personal** (`StaffUser`, rol `SUPERADMIN` | `ADMIN` | `BARBER`): `/panel` (agenda, `configuracion` solo admin,
   `metricas`, `recuperar`) y `/superadmin`. El admin puede ser también barbero (`barberId`).
+  Entran con celular y clave; el email, que cada uno carga en el panel, sirve solo para recuperar la clave.
 - Páginas de la plataforma en `src/app/(sistema)/`; API en `src/app/api/{[slug],cuenta,panel,superadmin}`.
 
 ## Dónde está cada cosa
@@ -106,7 +107,7 @@ dejar `npm run check` en verde o explicar por qué no.
   Para subdominios o dominios propios, traducir host → slug acá (vía `proxy.ts`).
 - `src/lib/booking.ts`: reservas, disponibilidad por barbero, vencimientos, cancelaciones, agenda y permisos (`canManage`).
 - `src/lib/auth.ts`: sesiones (tabla `Session`, cookies separadas STAFF/CLIENT), login, registro, recuperación, `requireStaff`.
-- `src/lib/otp.ts` + `src/lib/sms.ts`: códigos por SMS (Twilio) con límites contra el bombeo de SMS.
+- `src/lib/otp.ts` + `src/lib/email.ts`: códigos por email (Resend) con límites contra el abuso.
 - `src/lib/admin-config.ts`: configuración del local, servicios y barberos. `src/lib/metrics.ts`: métricas.
 - `src/lib/superadmin.ts`: alta y suspensión de barberías.
 - `src/lib/rubros.ts`: rubros y sus palabras (`palabras(tenant.rubro)`). Ningún texto en pantalla nombra "barbería" o

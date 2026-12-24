@@ -60,7 +60,6 @@ export async function makeClient(phone?: string) {
       emailVerifiedAt: now,
       name: `Cliente ${n}`,
       passwordHash: "x",
-      phoneVerifiedAt: now,
       acceptedTermsAt: now,
     },
   });

@@ -21,6 +21,7 @@ export default async function IngresarPage({ searchParams }: PageProps<"/cuenta/
         <p className="mt-1 text-sm text-muted">Con tu cuenta reservás en cualquier local y ves todos tus turnos.</p>
       </div>
       <LoginForm
+        identity="email"
         endpoint="/api/cuenta/ingresar"
         redirectTo={volver}
         recoverHref={`/cuenta/recuperar${query}`}

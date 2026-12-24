@@ -76,7 +76,7 @@ async function main() {
     tenantId: tenant.id,
     barberId: lucas.id,
   });
-  if (!(await prisma.client.findUnique({ where: { phone: "5491133333333" } }))) {
+  if (!(await prisma.client.findUnique({ where: { email: "cliente@example.com" } }))) {
     const now = new Date();
     await prisma.client.create({
       data: {
@@ -85,7 +85,6 @@ async function main() {
         phone: "5491133333333",
         name: "Cliente Demo",
         passwordHash: await hashPassword("demo-cliente-1"),
-        phoneVerifiedAt: now,
         acceptedTermsAt: now,
       },
     });

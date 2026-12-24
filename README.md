@@ -4,7 +4,7 @@ Plataforma SaaS **multi-local** para reservar turnos online en barberías, peluq
 para Argentina. Cada local elige su rubro, y su página y su panel usan esas palabras; este
 documento dice "barbería" y "barbero" por cualquier local y profesional. Cada barbería tiene su
 página pública (`/<slug>`), un panel de gestión y barberos con agenda propia. Los clientes usan **una sola cuenta**,
-verificada por SMS, para reservar en cualquier barbería de la plataforma.
+verificada por email, para reservar en cualquier barbería de la plataforma.
 
 > Estado: MVP funcional, con tests. El pago con Mercado Pago está modelado en la base pero todavía no integrado.
 
@@ -13,7 +13,7 @@ verificada por SMS, para reservar en cualquier barbería de la plataforma.
 ## Funcionalidades
 
 **Clientes**
-- Registro e inicio de sesión con celular verificado por SMS (código de un solo uso).
+- Registro e inicio de sesión con email verificado (código de un solo uso); el celular queda como contacto.
 - Reserva guiada: servicio → barbero (o "el primero disponible") → día → horario → confirmación.
 - Pago en efectivo: reserva provisoria de 15 minutos que se confirma por WhatsApp con el local.
 - Comprobante con link privado, "Mis turnos" y cancelación propia con más de 24 h de anticipación.
@@ -38,7 +38,7 @@ verificada por SMS, para reservar en cualquier barbería de la plataforma.
 | Base de datos | **Prisma 7** (ORM + migraciones): **PostgreSQL** en todos los entornos (Neon, con una rama por entorno) |
 | Validación | **Zod 4** en todas las entradas de la API |
 | Fechas | date-fns + `@date-fns/tz` (zona horaria de Argentina) |
-| SMS | Twilio (API REST) |
+| Emails | Resend (API REST) |
 | Tests | **Vitest** con base de datos real de prueba |
 | Calidad | ESLint 9, `tsc --noEmit` |
 | Deploy | Vercel |
@@ -63,9 +63,9 @@ verificada por SMS, para reservar en cualquier barbería de la plataforma.
 - Contraseñas con **scrypt** + salt aleatorio y comparación en tiempo constante (`timingSafeEqual`).
 - Sesiones propias en base de datos: cookie `httpOnly`, `secure`, `sameSite=lax` con id aleatorio de 256 bits; en la
   base se guarda solo su hash SHA-256. Cookies separadas para personal y clientes. Cambiar la clave cierra las sesiones.
-- Códigos SMS hasheados, con vencimiento, intentos limitados y tope diario global contra el **bombeo de SMS**.
+- Códigos por email hasheados, con vencimiento, intentos limitados y tope diario global contra el abuso.
 - **Rate limiting** persistido en la base (funciona con varias instancias serverless) y atómico, así los pedidos
-  simultáneos no lo esquivan: login por IP y por celular (solo cuentan los intentos fallidos), códigos, envío de SMS y
+  simultáneos no lo esquivan: login por IP y por cuenta (solo cuentan los intentos fallidos), códigos, envío de emails y
   reservas por IP. Los límites y códigos vencidos se borran solos.
 - Chequeo del header `Origin` en las mutaciones (protección CSRF), control de acceso por rol (`SUPERADMIN` / `ADMIN` / `BARBER`).
 - Cabeceras: `X-Frame-Options: DENY`; páginas privadas con `Cache-Control: no-store`, `Referrer-Policy: no-referrer`
@@ -86,7 +86,7 @@ src/
     [slug]/           página pública de cada barbería, /reservar y comprobante /turno/[token]
     api/              Route Handlers: [slug], cuenta, panel, superadmin
   components/         formularios y componentes de cliente (wizard de reserva, editor de barberos...)
-  lib/                lógica de negocio, auth, OTP, SMS, rate limiting, horarios
+  lib/                lógica de negocio, auth, OTP, emails, rate limiting, horarios
 prisma/               schema, migraciones, seed y decisiones por entorno (entorno.ts)
 tests/                tests de integración (Vitest) contra una base Postgres aparte
 scripts/              herramientas del repo (verificar-specs.ts: trazabilidad de las specs; vercel-build.mjs: deploy)
@@ -111,7 +111,7 @@ npm run dev
 ```
 
 Abrir <http://localhost:3000/demo> (página pública), `/panel` (barbería) y `/cuenta` (cliente).
-Sin credenciales de Twilio, los códigos SMS se muestran en la consola del servidor. Las claves de demo están en
+Sin credenciales de Resend, los códigos se muestran en la consola del servidor. Las claves de demo están en
 [`prisma/seed.ts`](prisma/seed.ts).
 
 ## Tests y calidad
@@ -128,12 +128,13 @@ con `npm install`) y `npm run check` completo en GitHub Actions en cada push y P
 en verde.
 
 Los tests cubren reservas concurrentes y dobles, asignación de "el primero disponible", vencimientos, cancelaciones,
-aislamiento entre barberías y barberos, login, límites de intentos y flujos de recuperación por SMS.
+aislamiento entre barberías y barberos, login, límites de intentos y flujos de recuperación por email.
 
 ## Próximos pasos
 
 - Integración de Mercado Pago (Checkout Pro y reembolsos totales).
-- SMS reales con Twilio (sin eso, en producción los clientes no se pueden registrar).
+- Dominio verificado en Resend, con `RESEND_API_KEY` y `EMAIL_FROM` en Vercel (sin eso, en producción los clientes no se
+  pueden registrar).
 - Revisión legal de los textos de términos y privacidad (hoy son borradores).
 
 ## Licencia

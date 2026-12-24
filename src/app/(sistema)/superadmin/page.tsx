@@ -5,6 +5,7 @@ import { getCurrentStaff } from "@/lib/auth";
 import { listTenants } from "@/lib/superadmin";
 import { ActionButton } from "@/components/admin-controls";
 import { LogoutButton } from "@/components/auth-forms";
+import { StaffEmail } from "@/components/staff-email";
 import { CreateTenantForm, ResetAdminPassword } from "@/components/superadmin-forms";
 import { pageMetadata } from "../../seo";
 
@@ -28,6 +29,8 @@ export default async function SuperadminPage() {
         </div>
         <LogoutButton endpoint="/api/panel/salir" redirectTo="/panel" />
       </div>
+
+      <StaffEmail current={user.email} />
 
       <CreateTenantForm />
 

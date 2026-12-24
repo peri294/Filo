@@ -1,9 +1,9 @@
 import { createHash, randomBytes } from "node:crypto";
 import { cookies } from "next/headers";
-import { prisma } from "@/lib/db";
+import { isUniqueViolation, prisma } from "@/lib/db";
 import { BookingError } from "@/lib/errors";
 import { normalizeEmail, normalizePhone } from "@/lib/format";
-import { INVALID_EMAIL, verifyCode } from "@/lib/otp";
+import { INVALID_CODE, INVALID_EMAIL, requestCode, verifyCode } from "@/lib/otp";
 import { hashPassword, passwordProblem, verifyPassword } from "@/lib/passwords";
 import { mayuscula, palabras } from "@/lib/rubros";
 import { consume, giveBack, purgeExpiredLimits, resetLimit } from "@/lib/rate-limit";
@@ -26,10 +26,10 @@ const COOKIE: Record<SessionKind, string> = {
 const SESSION_HOURS: Record<SessionKind, number> = { STAFF: 12, CLIENT: 24 * 30 };
 
 const WINDOW_MS = 15 * 60_000;
-// Solo cuentan los intentos fallidos, y el bloqueo es por IP o por celular: nunca para toda la
+// Solo cuentan los intentos fallidos, y el bloqueo es por IP o por cuenta (el email o el celular con que se entra): nunca para toda la
 // plataforma (un tope global dejaría que una sola persona deje sin acceso a todos).
 const MAX_FAILS_PER_IP = 10;
-const MAX_FAILS_PER_PHONE = 5;
+const MAX_FAILS_PER_ACCOUNT = 5;
 
 function hashId(id: string) {
   return createHash("sha256").update(id).digest("hex");
@@ -108,29 +108,29 @@ let dummyHash: Promise<string> | null = null;
 
 const TOO_MANY_ATTEMPTS = "Demasiados intentos. Esperá unos minutos.";
 
-const failKeys = (scope: string, phone: string, ip: string) => ({
+const failKeys = (scope: string, account: string, ip: string) => ({
   ip: `login:${scope}:ip:${ip}`,
-  phone: `login:${scope}:phone:${phone}`,
+  account: `login:${scope}:account:${account}`,
 });
 
 /**
  * Cuenta el intento antes de mirar la clave (si se contara después, muchos intentos simultáneos pasarían juntos).
- * Devuelve false si esta IP o este celular ya acumularon demasiados fallidos. Si la clave era correcta, el intento
+ * Devuelve false si esta IP o esta cuenta ya acumularon demasiados fallidos. Si la clave era correcta, el intento
  * se devuelve con loginSucceeded.
  */
-async function startAttempt(scope: string, phone: string, ip: string) {
-  const keys = failKeys(scope, phone, ip);
+async function startAttempt(scope: string, account: string, ip: string) {
+  const keys = failKeys(scope, account, ip);
   if (!(await consume(keys.ip, MAX_FAILS_PER_IP, WINDOW_MS))) return false;
-  if (await consume(keys.phone, MAX_FAILS_PER_PHONE, WINDOW_MS)) return true;
+  if (await consume(keys.account, MAX_FAILS_PER_ACCOUNT, WINDOW_MS)) return true;
   await giveBack(keys.ip);
   return false;
 }
 
 /** Los fallidos de la IP quedan: si no, quien prueba claves ajenas los borraría entrando con su propia cuenta. */
-async function loginSucceeded(scope: string, phone: string, ip: string) {
-  const keys = failKeys(scope, phone, ip);
+async function loginSucceeded(scope: string, account: string, ip: string) {
+  const keys = failKeys(scope, account, ip);
   await giveBack(keys.ip);
-  await resetLimit(keys.phone);
+  await resetLimit(keys.account);
 }
 
 async function checkPassword(password: string, hash: string | undefined) {
@@ -139,7 +139,8 @@ async function checkPassword(password: string, hash: string | undefined) {
   return verifyPassword(password, hash ?? (await dummyHash));
 }
 
-const WRONG_LOGIN = "Celular o contraseña incorrectos";
+const WRONG_STAFF_LOGIN = "Celular o contraseña incorrectos";
+const WRONG_CLIENT_LOGIN = "Email o contraseña incorrectos";
 
 /** Devuelve un mensaje de error, o null si el login fue correcto. */
 export async function loginStaff(rawPhone: string, password: string, ip: string): Promise<string | null> {
@@ -149,23 +150,23 @@ export async function loginStaff(rawPhone: string, password: string, ip: string)
   const ok = await checkPassword(password, user?.passwordHash);
   if (!user || !ok || !user.active) {
     await purgeExpiredLimits();
-    return WRONG_LOGIN;
+    return WRONG_STAFF_LOGIN;
   }
   await loginSucceeded("staff", phone, ip);
   await startSession("STAFF", user.id);
   return null;
 }
 
-export async function loginClient(rawPhone: string, password: string, ip: string): Promise<string | null> {
-  const phone = normalizePhone(rawPhone) ?? "invalido";
-  if (!(await startAttempt("client", phone, ip))) return TOO_MANY_ATTEMPTS;
-  const client = await prisma.client.findUnique({ where: { phone } });
+export async function loginClient(rawEmail: string, password: string, ip: string): Promise<string | null> {
+  const email = normalizeEmail(rawEmail) ?? "invalido";
+  if (!(await startAttempt("client", email, ip))) return TOO_MANY_ATTEMPTS;
+  const client = await prisma.client.findUnique({ where: { email } });
   const ok = await checkPassword(password, client?.passwordHash);
   if (!client || !ok) {
     await purgeExpiredLimits();
-    return WRONG_LOGIN;
+    return WRONG_CLIENT_LOGIN;
   }
-  await loginSucceeded("client", phone, ip);
+  await loginSucceeded("client", email, ip);
   await startSession("CLIENT", client.id);
   return null;
 }
@@ -202,7 +203,6 @@ export async function registerClient(input: RegisterInput) {
       phone,
       name: input.name.trim(),
       passwordHash: await hashPassword(input.password),
-      phoneVerifiedAt: now,
       acceptedTermsAt: now,
     },
   });
@@ -221,7 +221,7 @@ export async function resetPassword(kind: SessionKind, rawEmail: string, code: s
   const passwordHash = await hashPassword(password);
   if (kind === "STAFF") {
     const user = await prisma.staffUser.findUnique({ where: { email } });
-    if (!user || !user.active) throw new BookingError(400, "El código es incorrecto o venció. Pedí uno nuevo.");
+    if (!user || !user.active) throw INVALID_CODE;
     await prisma.$transaction([
       prisma.staffUser.update({ where: { id: user.id }, data: { passwordHash } }),
       prisma.session.deleteMany({ where: { staffUserId: user.id } }),
@@ -229,12 +229,44 @@ export async function resetPassword(kind: SessionKind, rawEmail: string, code: s
     await startSession("STAFF", user.id);
   } else {
     const client = await prisma.client.findUnique({ where: { email } });
-    if (!client) throw new BookingError(400, "El código es incorrecto o venció. Pedí uno nuevo.");
+    if (!client) throw INVALID_CODE;
     await prisma.$transaction([
       prisma.client.update({ where: { id: client.id }, data: { passwordHash } }),
       prisma.session.deleteMany({ where: { clientId: client.id } }),
     ]);
     await startSession("CLIENT", client.id);
+  }
+}
+
+type StaffIdentity = { id: string; phone: string; email: string | null; passwordHash: string };
+
+/**
+ * El personal pide el código para cargar o cambiar el email con el que recupera su clave. Pide la clave actual, con los
+ * mismos límites que el ingreso: si no, quien encuentre una sesión abierta podría quedarse con la cuenta.
+ */
+export async function requestStaffEmail(user: StaffIdentity, rawEmail: string, password: string, ip: string) {
+  const email = normalizeEmail(rawEmail);
+  if (!email) throw INVALID_EMAIL;
+  if (email === user.email) throw new BookingError(400, "Ese ya es tu email");
+  if (!(await startAttempt("staff", user.phone, ip))) throw new BookingError(429, TOO_MANY_ATTEMPTS);
+  if (!(await verifyPassword(password, user.passwordHash))) {
+    throw new BookingError(400, "La contraseña actual es incorrecta");
+  }
+  await loginSucceeded("staff", user.phone, ip);
+  await requestCode(email, `VERIFY_STAFF:${user.id}`, ip);
+}
+
+/** Guarda el email en el usuario que pidió el código. */
+export async function confirmStaffEmail(userId: string, rawEmail: string, code: string) {
+  const email = normalizeEmail(rawEmail);
+  if (!email) throw INVALID_EMAIL;
+  await verifyCode(email, `VERIFY_STAFF:${userId}`, code);
+  try {
+    await prisma.staffUser.update({ where: { id: userId }, data: { email } });
+  } catch (e) {
+    // Otro usuario lo confirmó en el medio: se responde como un código inválido, para no revelarlo (constitución 4.7).
+    if (isUniqueViolation(e)) throw INVALID_CODE;
+    throw e;
   }
 }
 
