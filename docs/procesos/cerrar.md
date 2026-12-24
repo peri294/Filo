@@ -14,4 +14,4 @@ el dueño decida el merge.
 6. Verificar que lo construido no contradiga `docs/constitucion.md`. Si la spec traía una enmienda aprobada,
    confirmar que la versión y el registro de cambios de la constitución estén al día. Si cambió la ubicación de algo,
    actualizar `AGENTS.md` y/o `README.md`.
-7. Anotar la sesión en la bitácora y proponer el commit o PR, **sin hacerlo hasta que el dueño lo pida**.
+7. Anotar la sesión en la bitácora y pushear la rama y proponer el PR, **sin abrirlo ni mergearlo hasta que el dueño lo pida**.

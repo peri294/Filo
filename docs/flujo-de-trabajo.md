@@ -99,7 +99,8 @@ Para que eso funcione:
   - **CI en GitHub Actions** (`.github/workflows/check.yml`): `npm run check` completo en una máquina limpia, en cada
     push y en cada PR.
   - **`main` protegida en GitHub:** solo entra por PR y con el CI en verde.
-  - **Permisos de Claude Code** (`.claude/settings.json`): pide confirmación para `git push` y para resetear la base,
+  - **Permisos de Claude Code** (`.claude/settings.json`): deja hacer `git push` sin preguntar, pide
+    confirmación para `push --force` y para resetear la base,
     y no puede leer `.env`. Para Gemini, Grok y el resto, el freno real es la protección de `main`.
 - **Una sesión, una tarea.** Conviene que cada sesión cierre su tarea con la suite en verde y la bitácora al día;
   así la siguiente arranca de un punto limpio.
