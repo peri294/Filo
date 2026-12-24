@@ -7,13 +7,14 @@ datasource db {
   provider = "postgresql"
 }
 
-// ---------- Barberías (inquilinos) ----------
+// ---------- Locales (inquilinos) ----------
 
-// Una barbería. Se identifica en la URL por su slug (turnos.com/<slug>); ver src/lib/tenant.ts.
+// Un local: barbería, peluquería o centro de estética. Se identifica en la URL por su slug (turnos.com/<slug>); ver src/lib/tenant.ts.
 model Tenant {
   id                String   @id @default(cuid())
   slug              String   @unique
   name              String
+  rubro             String   @default("BARBERIA") // "BARBERIA" | "PELUQUERIA" | "ESTETICA": qué palabras usan sus pantallas (src/lib/rubros.ts)
   address           String   @default("")
   whatsapp          String // WhatsApp del local (549 + 10 dígitos): recibe las confirmaciones en efectivo
   // Horario por día de la semana (0 = domingo ... 6 = sábado), en hora de Argentina.

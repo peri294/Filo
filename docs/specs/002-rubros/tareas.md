@@ -4,9 +4,9 @@ Spec: [spec.md](spec.md) · Plan: [plan.md](plan.md)
 
 Cada tarea se hace con TDD (🔴 test que falla → 🟢 mínimo código → 🔵 refactor) y termina en un commit.
 
-- [ ] **T1** — Campo `Tenant.rubro` y migración nueva · Cubre: CA-3 · Test: `tests/rubros.test.ts` › "[002-CA-3] un local
+- [x] **T1** — Campo `Tenant.rubro` y migración nueva · Cubre: CA-3 · Test: `tests/rubros.test.ts` › "[002-CA-3] un local
       cargado sin rubro queda como barbería"
-- [ ] **T2** — `src/lib/rubros.ts`: `RUBROS`, `rubroSchema` y `palabras` · Cubre: CA-5, CA-6 · Test:
+- [x] **T2** — `src/lib/rubros.ts` con `RUBROS` y `palabras`, y `rubroSchema` en `admin-config.ts` · Cubre: CA-5, CA-6 · Test:
       `tests/rubros.test.ts` › "[002-CA-5] las palabras de peluquería y estética no nombran a la barbería", "[002-CA-6]
       las palabras de una barbería son las de siempre"
 - [ ] **T3** — Errores y motivos de cancelación con las palabras del local (`booking`, `tenant`, `auth`, `admin-config`,

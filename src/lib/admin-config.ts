@@ -5,6 +5,7 @@ import { LOCK_UNIT_MIN, type StaffScope } from "@/lib/booking";
 import { BookingError } from "@/lib/errors";
 import { normalizePhone } from "@/lib/format";
 import { hashPassword, passwordProblem } from "@/lib/passwords";
+import { RUBROS } from "@/lib/rubros";
 import { serializeWeeklyHours, WEEK, type WeeklyHours } from "@/lib/schedule";
 import { isTimeKey, minutesOf } from "@/lib/time";
 
@@ -39,6 +40,8 @@ function toWeeklyHours(days: z.infer<typeof dayHoursSchema>[], unit: number): We
 }
 
 // ---------- Datos del local ----------
+
+export const rubroSchema = z.enum(RUBROS, { error: "Elegí el rubro del local" });
 
 export const settingsSchema = z.object({
   name: z.string().trim().min(1, "Ingresá el nombre del local").max(80, "El nombre es muy largo"),

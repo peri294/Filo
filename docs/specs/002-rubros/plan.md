@@ -38,9 +38,9 @@ rutas de la API, `?barbero=` y los textos que nombran los tres rubros juntos.
 | Capa | Archivo | Cambio |
 | --- | --- | --- |
 | Base | `prisma/schema.prisma` + migración nueva | `Tenant.rubro` (`"BARBERIA"`, `"PELUQUERIA"` o `"ESTETICA"`), por defecto `"BARBERIA"` |
-| Lógica | `src/lib/rubros.ts` (nuevo) | `RUBROS`, `rubroSchema` (Zod) y `palabras(rubro)` |
+| Lógica | `src/lib/rubros.ts` (nuevo) | `RUBROS` y `palabras(rubro)` |
 | Lógica | `src/lib/booking.ts`, `tenant.ts`, `auth.ts` | Errores del local con sus palabras. `CLIENT_TAKEN` deja de ser fijo y se arma con el local |
-| Lógica | `src/lib/admin-config.ts` | `settingsSchema` y `updateSettings` con `rubro`; `barberSchema` recibe las palabras del local, y los errores de barberos también |
+| Lógica | `src/lib/admin-config.ts` | `rubroSchema` (acá y no en `rubros.ts`, para no mandar Zod al navegador), `settingsSchema` y `updateSettings` con `rubro`; `barberSchema` recibe las palabras del local, y los errores de barberos también |
 | Lógica | `src/lib/superadmin.ts` | `tenantSchema` y `createTenant` con `rubro`; textos neutros |
 | Lógica | `src/lib/format.ts` | `CANCEL_REASON_LABEL` pasa a `cancelReasonLabel(motivo, rubro)` |
 | Lógica | `src/lib/http.ts`, `brand.ts` | Texto neutro; la plataforma se llama "Filo" por defecto |
