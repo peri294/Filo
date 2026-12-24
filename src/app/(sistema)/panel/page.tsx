@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { BarChart3, ChevronLeft, ChevronRight, ExternalLink, MessageCircle, Settings, Store } from "lucide-react";
 import { getCurrentStaff } from "@/lib/auth";
 import { ACTIVE_STATUSES, getAgenda, hasStarted, weekStartOf } from "@/lib/booking";
-import { CANCEL_REASON_LABEL, formatPrice, STATUS_LABEL, whatsappLink } from "@/lib/format";
+import { cancelReasonLabel, formatPrice, STATUS_LABEL, whatsappLink } from "@/lib/format";
 import { hoursFor } from "@/lib/schedule";
 import {
   addDaysToKey,
@@ -356,7 +356,7 @@ export default async function PanelPage({ searchParams }: PageProps<"/panel">) {
                 <li key={a.id}>
                   {formatTime(a.startsAt)} · {a.clientName} · {a.service.name}
                   {showBarber && ` · ${a.barber.name}`} ·{" "}
-                  {a.cancelReason ? CANCEL_REASON_LABEL[a.cancelReason] : "Cancelado"}
+                  {a.cancelReason ? cancelReasonLabel(a.cancelReason, tenant.rubro) : "Cancelado"}
                 </li>
               ))}
             </ul>

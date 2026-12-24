@@ -5,6 +5,7 @@ import { BookingError } from "@/lib/errors";
 import { normalizePhone } from "@/lib/format";
 import { verifyCode } from "@/lib/otp";
 import { hashPassword, passwordProblem, verifyPassword } from "@/lib/passwords";
+import { mayuscula, palabras } from "@/lib/rubros";
 import { consume, giveBack, purgeExpiredLimits, resetLimit } from "@/lib/rate-limit";
 
 /**
@@ -90,7 +91,9 @@ export async function requireStaff(roles: StaffRole[] = ["SUPERADMIN", "ADMIN", 
   if (!user) throw new BookingError(401, "Iniciá sesión para continuar");
   if (!roles.includes(user.role as StaffRole)) throw new BookingError(403, "No tenés permiso para hacer esto");
   if (user.role !== "SUPERADMIN" && !user.tenant?.active) {
-    throw new BookingError(403, "Esta barbería está suspendida. Comunicate con soporte.");
+    const p = user.tenant ? palabras(user.tenant.rubro) : null;
+    const local = p ? `${mayuscula(p.esteLocal)} está ${p.suspendido}` : "Este local está suspendido";
+    throw new BookingError(403, `${local}. Comunicate con soporte.`);
   }
   return user;
 }

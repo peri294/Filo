@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { CalendarDays, ChevronRight } from "lucide-react";
 import { getCurrentClient } from "@/lib/auth";
 import { listClientAppointments } from "@/lib/booking";
-import { CANCEL_REASON_LABEL, STATUS_LABEL } from "@/lib/format";
+import { cancelReasonLabel, STATUS_LABEL } from "@/lib/format";
 import { formatLongDate, formatTime } from "@/lib/time";
 import { LogoutButton } from "@/components/auth-forms";
 import { pageMetadata } from "../../seo";
@@ -38,7 +38,9 @@ function AppointmentRow({ a }: { a: Item }) {
             {formatLongDate(a.startsAt)} {formatTime(a.startsAt)} · con {a.barber.name}
           </span>
           <span className={`block text-xs ${STATUS_STYLE[a.status]}`}>
-            {a.status === "CANCELADO" && a.cancelReason ? CANCEL_REASON_LABEL[a.cancelReason] : STATUS_LABEL[a.status]}
+            {a.status === "CANCELADO" && a.cancelReason
+              ? cancelReasonLabel(a.cancelReason, a.tenant.rubro)
+              : STATUS_LABEL[a.status]}
           </span>
         </span>
         <ChevronRight className="size-4 shrink-0 text-muted" aria-hidden />

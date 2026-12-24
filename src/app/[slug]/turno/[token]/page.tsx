@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { Bookmark, CalendarDays, CheckCircle2, Clock, LogIn, Scissors, User, UserRound } from "lucide-react";
 import { getCurrentClient } from "@/lib/auth";
 import { canSelfCancel, getAppointmentByToken, SELF_CANCEL_MIN_HOURS } from "@/lib/booking";
-import { CANCEL_REASON_LABEL, formatPrice, STATUS_LABEL, whatsappLink } from "@/lib/format";
+import { cancelReasonLabel, formatPrice, STATUS_LABEL, whatsappLink } from "@/lib/format";
 import { formatLongDate, formatTime } from "@/lib/time";
 import { CopyButton } from "@/components/copy-button";
 import { TicketActions } from "@/components/ticket-actions";
@@ -117,7 +117,7 @@ export default async function TurnoPage({ params, searchParams }: PageProps<"/[s
         </dl>
 
         {appt.status === "CANCELADO" && appt.cancelReason && (
-          <p className="text-sm text-muted">{CANCEL_REASON_LABEL[appt.cancelReason]}.</p>
+          <p className="text-sm text-muted">{cancelReasonLabel(appt.cancelReason, appt.tenant.rubro)}.</p>
         )}
       </section>
 

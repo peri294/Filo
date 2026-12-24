@@ -1,3 +1,5 @@
+import { palabras } from "@/lib/rubros";
+
 export function formatPrice(pesos: number) {
   return new Intl.NumberFormat("es-AR", {
     style: "currency",
@@ -40,9 +42,13 @@ export const STATUS_LABEL: Record<string, string> = {
   CANCELADO: "Cancelado",
 };
 
-export const CANCEL_REASON_LABEL: Record<string, string> = {
-  EXPIRADO: "Venció el plazo para confirmar",
-  CLIENTE: "Cancelado por el cliente",
-  BARBERO: "Cancelado por la barbería",
-  RECHAZADO: "Rechazado por la barbería",
-};
+/** Por qué se canceló un turno, con las palabras del local donde era (`Tenant.rubro`). */
+export function cancelReasonLabel(reason: string, rubro: string) {
+  const labels: Record<string, string> = {
+    EXPIRADO: "Venció el plazo para confirmar",
+    CLIENTE: "Cancelado por el cliente",
+    BARBERO: `Cancelado por ${palabras(rubro).elLocal}`,
+    RECHAZADO: `Rechazado por ${palabras(rubro).elLocal}`,
+  };
+  return labels[reason] ?? "Cancelado";
+}

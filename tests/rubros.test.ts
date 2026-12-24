@@ -1,13 +1,38 @@
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { rubroSchema } from "@/lib/admin-config";
+
+// Cookies en memoria en lugar de las de Next (no hay un pedido HTTP real en los tests).
+const jar = vi.hoisted(() => new Map<string, string>());
+vi.mock("next/headers", () => ({
+  cookies: async () => ({
+    get: (name: string) => (jar.has(name) ? { name, value: jar.get(name)! } : undefined),
+    set: (name: string, value: string) => void jar.set(name, value),
+    delete: (name: string) => void jar.delete(name),
+  }),
+}));
+
+import { barberSchema, createBarber, deleteBarber, rubroSchema, updateBarber } from "@/lib/admin-config";
+import { loginStaff, requireStaff } from "@/lib/auth";
+import {
+  adminCancel,
+  adminReject,
+  ANY_BARBER,
+  cancelByClient,
+  createBlock,
+  listClientAppointments,
+} from "@/lib/booking";
 import { prisma } from "@/lib/db";
-import { palabras, RUBROS } from "@/lib/rubros";
-import { AHORA, resetDb, setNow } from "./fixtures";
+import { cancelReasonLabel } from "@/lib/format";
+import { hashPassword } from "@/lib/passwords";
+import { palabras, type Rubro, RUBROS } from "@/lib/rubros";
+import { requireActiveTenant } from "@/lib/tenant";
+import { adminOf, AHORA, barberOf, book, LUNES, makeClient, makeShop, MIERCOLES, resetDb, setNow } from "./fixtures";
+import { textosConRubroFijo } from "./textos-fijos";
 
 beforeEach(async () => {
   vi.useFakeTimers({ toFake: ["Date"] });
   setNow(AHORA);
   await resetDb();
+  jar.clear();
 });
 
 afterAll(async () => {
@@ -44,6 +69,7 @@ describe("palabras de cada rubro", () => {
       esteLocal: "esta barbería",
       elLocal: "la barbería",
       delLocal: "de la barbería",
+      suspendido: "suspendida",
       profesional: "barbero",
       profesionales: "barberos",
     });
@@ -54,5 +80,128 @@ describe("palabras de cada rubro", () => {
     for (const malo of [undefined, "", "VETERINARIA", "barberia", 1]) {
       expect(rubroSchema.safeParse(malo).error?.issues[0].message).toBe("Elegí el rubro del local");
     }
+  });
+});
+
+/** Provoca cada error que nombra al local o a quien atiende, y devuelve los mensajes. */
+async function erroresDe(rubro: Rubro) {
+  const shop = await makeShop("uno", rubro);
+  const mensaje = (promesa: Promise<unknown>) =>
+    promesa.then(
+      () => "(no falló)",
+      (e: Error) => e.message,
+    );
+  const admin = await prisma.staffUser.create({
+    data: {
+      phone: "5491150000000",
+      passwordHash: await hashPassword("clave-segura"),
+      name: "Admin",
+      role: "ADMIN",
+      tenantId: shop.tenant.id,
+      barberId: shop.beto.id,
+    },
+  });
+  const cliente = await makeClient();
+  const corte = { serviceId: shop.corte, barberId: shop.ana.id };
+  const turno = await book(shop.tenant, { ...corte, date: LUNES, time: "10:00" }, { client: cliente });
+  const bloqueo = { date: MIERCOLES, from: "10:00", to: "11:00" };
+  const nuevo = { name: "Yo", weeklyHours: null, sortOrder: 9, isMe: true };
+
+  const mensajes = [
+    await mensaje(book(shop.tenant, corte, { client: cliente })),
+    await mensaje(book(shop.tenant, { ...corte, barberId: "no-existe" })),
+    await mensaje(cancelByClient(cliente.id, turno.accessToken)),
+    await mensaje(createBlock(barberOf(shop, shop.ana), shop.tenant, { ...bloqueo, barberId: ANY_BARBER })),
+    await mensaje(createBlock(adminOf(shop), shop.tenant, { ...bloqueo, barberId: "no-existe" })),
+    await mensaje(updateBarber(shop.tenant, "no-existe", {})),
+    await mensaje(createBarber(shop.tenant, admin, nuevo)),
+    await mensaje(
+      createBarber(shop.tenant, { id: admin.id, barberId: null }, { ...nuevo, login: { phone: "1", password: "2" } }),
+    ),
+    await mensaje(deleteBarber(shop.tenant, adminOf(shop), shop.ana.id)),
+  ];
+  await updateBarber(shop.tenant, shop.ana.id, { weeklyHours: [{ weekday: 1, open: "09:00", close: "20:00" }] });
+  mensajes.push(await mensaje(createBlock(adminOf(shop), shop.tenant, { ...bloqueo, barberId: shop.ana.id })));
+
+  await loginStaff(admin.phone, "clave-segura", "1.1.1.1");
+  const suspendido = await prisma.tenant.update({ where: { id: shop.tenant.id }, data: { active: false } });
+  mensajes.push(
+    await mensaje(requireStaff(["ADMIN"])),
+    await mensaje(requireActiveTenant("uno")),
+    await mensaje(book(suspendido, corte)),
+  );
+  return mensajes;
+}
+
+describe("errores con las palabras del local", () => {
+  it("[002-CA-6] los errores de una barbería son iguales a los de hoy", async () => {
+    expect(await erroresDe("BARBERIA")).toEqual([
+      'Ya tenés un turno activo en esta barbería. Podés verlo o cancelarlo desde "Mis turnos".',
+      "Ese barbero no está disponible",
+      "Faltan menos de 24 horas para el turno. Para cancelarlo comunicate con la barbería por WhatsApp.",
+      "Solo el admin puede bloquear a todos los barberos",
+      "Barbero no encontrado",
+      "Barbero no encontrado",
+      "Ya figurás como barbero",
+      "Si el barbero sos vos, usás tu propio usuario",
+      "Este barbero tiene turnos registrados: no se puede borrar, solo desactivar",
+      "Ese día el barbero no trabaja",
+      "Esta barbería está suspendida. Comunicate con soporte.",
+      "Esta barbería no está tomando turnos online por el momento",
+      "Esta barbería no está tomando turnos online por el momento",
+    ]);
+  });
+
+  it("[002-CA-5] los errores de reserva de un centro de estética usan sus palabras", async () => {
+    expect(await erroresDe("ESTETICA")).toEqual([
+      'Ya tenés un turno activo en este centro de estética. Podés verlo o cancelarlo desde "Mis turnos".',
+      "Ese profesional no está disponible",
+      "Faltan menos de 24 horas para el turno. Para cancelarlo comunicate con el centro de estética por WhatsApp.",
+      "Solo el admin puede bloquear a todos los profesionales",
+      "Profesional no encontrado",
+      "Profesional no encontrado",
+      "Ya figurás como profesional",
+      "Si el profesional sos vos, usás tu propio usuario",
+      "Este profesional tiene turnos registrados: no se puede borrar, solo desactivar",
+      "Ese día el profesional no trabaja",
+      "Este centro de estética está suspendido. Comunicate con soporte.",
+      "Este centro de estética no está tomando turnos online por el momento",
+      "Este centro de estética no está tomando turnos online por el momento",
+    ]);
+  });
+
+  it("[002-CA-5] [002-CA-6] el alta de quien atiende pide el nombre con la palabra del rubro", () => {
+    const sinNombre = (rubro: Rubro) =>
+      barberSchema(palabras(rubro)).safeParse({ name: "", weeklyHours: null, sortOrder: 0 }).error?.issues[0].message;
+    expect(sinNombre("BARBERIA")).toBe("Ingresá el nombre del barbero");
+    expect(sinNombre("PELUQUERIA")).toBe("Ingresá el nombre del profesional");
+  });
+
+  it("[002-CA-5] la lógica no tiene un rubro escrito fijo", () => {
+    const deLaLogica = textosConRubroFijo("src/lib").filter((t) => !/lib\/(rubros|brand)\.ts/.test(t));
+    expect(deLaLogica).toEqual([]);
+  });
+
+  it("[002-CA-7] en Mis turnos cada turno usa las palabras de su local", async () => {
+    const barberia = await makeShop("uno");
+    const estetica = await makeShop("dos", "ESTETICA");
+    const cliente = await makeClient();
+    const a = await book(
+      barberia.tenant,
+      { serviceId: barberia.corte, barberId: barberia.ana.id },
+      { client: cliente },
+    );
+    const b = await book(
+      estetica.tenant,
+      { serviceId: estetica.corte, barberId: estetica.ana.id },
+      { client: cliente },
+    );
+    await adminCancel(adminOf(barberia), a.id);
+    await adminReject(adminOf(estetica), b.id);
+
+    const { past } = await listClientAppointments(cliente.id);
+    const motivos = new Map(past.map((t) => [t.id, cancelReasonLabel(t.cancelReason!, t.tenant.rubro)]));
+    expect(motivos.get(a.id)).toBe("Cancelado por la barbería");
+    expect(motivos.get(b.id)).toBe("Rechazado por el centro de estética");
   });
 });

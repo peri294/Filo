@@ -9,7 +9,7 @@ Cada tarea se hace con TDD (🔴 test que falla → 🟢 mínimo código → �
 - [x] **T2** — `src/lib/rubros.ts` con `RUBROS` y `palabras`, y `rubroSchema` en `admin-config.ts` · Cubre: CA-5, CA-6 · Test:
       `tests/rubros.test.ts` › "[002-CA-5] las palabras de peluquería y estética no nombran a la barbería", "[002-CA-6]
       las palabras de una barbería son las de siempre"
-- [ ] **T3** — Errores y motivos de cancelación con las palabras del local (`booking`, `tenant`, `auth`, `admin-config`,
+- [x] **T3** — Errores y motivos de cancelación con las palabras del local (`booking`, `tenant`, `auth`, `admin-config`,
       `format`) y neutros en `superadmin` y `http` · Cubre: CA-5, CA-6, CA-7 · Test: `tests/rubros.test.ts` › "[002-CA-5]
       los errores de reserva de un centro de estética usan sus palabras", "[002-CA-6] los errores de una barbería son
       iguales a los de hoy", "[002-CA-7] en Mis turnos cada turno usa las palabras de su local"

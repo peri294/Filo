@@ -73,6 +73,6 @@ export async function handleClient(request: Request, fn: (client: CurrentClient)
 
 /** Barbería del usuario del panel (el superadmin no tiene). */
 export function staffTenant(user: CurrentStaff) {
-  if (!user.tenant) throw new BookingError(403, "Tu usuario no pertenece a una barbería");
+  if (!user.tenant) throw new BookingError(403, "Tu usuario no pertenece a un local");
   return user.tenant;
 }
