@@ -2,8 +2,8 @@ import { createHash, randomBytes } from "node:crypto";
 import { cookies } from "next/headers";
 import { prisma } from "@/lib/db";
 import { BookingError } from "@/lib/errors";
-import { normalizePhone } from "@/lib/format";
-import { verifyCode } from "@/lib/otp";
+import { normalizeEmail, normalizePhone } from "@/lib/format";
+import { INVALID_EMAIL, verifyCode } from "@/lib/otp";
 import { hashPassword, passwordProblem, verifyPassword } from "@/lib/passwords";
 import { mayuscula, palabras } from "@/lib/rubros";
 import { consume, giveBack, purgeExpiredLimits, resetLimit } from "@/lib/rate-limit";
@@ -170,10 +170,19 @@ export async function loginClient(rawPhone: string, password: string, ip: string
   return null;
 }
 
-export type RegisterInput = { phone: string; code: string; name: string; password: string; acceptTerms: boolean };
+export type RegisterInput = {
+  email: string;
+  phone: string;
+  code: string;
+  name: string;
+  password: string;
+  acceptTerms: boolean;
+};
 
-/** Crea la cuenta del cliente (con el celular verificado por SMS) y deja la sesión iniciada. */
+/** Crea la cuenta del cliente (con el email verificado por código) y deja la sesión iniciada. */
 export async function registerClient(input: RegisterInput) {
+  const email = normalizeEmail(input.email);
+  if (!email) throw INVALID_EMAIL;
   const phone = normalizePhone(input.phone);
   if (!phone) throw new BookingError(400, "Ingresá un celular válido con código de área");
   if (!input.acceptTerms)
@@ -181,13 +190,15 @@ export async function registerClient(input: RegisterInput) {
   const problem = passwordProblem(input.password);
   if (problem) throw new BookingError(400, problem);
 
-  await verifyCode(phone, "SIGNUP", input.code);
-  if (await prisma.client.findUnique({ where: { phone } })) {
-    throw new BookingError(409, "Ya hay una cuenta con ese celular. Ingresá o recuperá tu contraseña.");
+  await verifyCode(email, "SIGNUP", input.code);
+  if (await prisma.client.findUnique({ where: { email } })) {
+    throw new BookingError(409, "Ya hay una cuenta con ese email. Ingresá o recuperá tu contraseña.");
   }
   const now = new Date();
   const client = await prisma.client.create({
     data: {
+      email,
+      emailVerifiedAt: now,
       phone,
       name: input.name.trim(),
       passwordHash: await hashPassword(input.password),
@@ -199,17 +210,17 @@ export async function registerClient(input: RegisterInput) {
   return client;
 }
 
-/** Cambia la clave con un código SMS, cierra todas las sesiones de esa cuenta y abre una nueva. */
-export async function resetPassword(kind: SessionKind, rawPhone: string, code: string, password: string) {
-  const phone = normalizePhone(rawPhone);
-  if (!phone) throw new BookingError(400, "Ingresá un celular válido con código de área");
+/** Cambia la clave con un código por email, cierra todas las sesiones de esa cuenta y abre una nueva. */
+export async function resetPassword(kind: SessionKind, rawEmail: string, code: string, password: string) {
+  const email = normalizeEmail(rawEmail);
+  if (!email) throw INVALID_EMAIL;
   const problem = passwordProblem(password);
   if (problem) throw new BookingError(400, problem);
 
-  await verifyCode(phone, kind === "STAFF" ? "RESET_STAFF" : "RESET_CLIENT", code);
+  await verifyCode(email, kind === "STAFF" ? "RESET_STAFF" : "RESET_CLIENT", code);
   const passwordHash = await hashPassword(password);
   if (kind === "STAFF") {
-    const user = await prisma.staffUser.findUnique({ where: { phone } });
+    const user = await prisma.staffUser.findUnique({ where: { email } });
     if (!user || !user.active) throw new BookingError(400, "El código es incorrecto o venció. Pedí uno nuevo.");
     await prisma.$transaction([
       prisma.staffUser.update({ where: { id: user.id }, data: { passwordHash } }),
@@ -217,7 +228,7 @@ export async function resetPassword(kind: SessionKind, rawPhone: string, code: s
     ]);
     await startSession("STAFF", user.id);
   } else {
-    const client = await prisma.client.findUnique({ where: { phone } });
+    const client = await prisma.client.findUnique({ where: { email } });
     if (!client) throw new BookingError(400, "El código es incorrecto o venció. Pedí uno nuevo.");
     await prisma.$transaction([
       prisma.client.update({ where: { id: client.id }, data: { passwordHash } }),

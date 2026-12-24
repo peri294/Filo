@@ -59,6 +59,7 @@ model Barber {
 model StaffUser {
   id           String    @id @default(cuid())
   phone        String    @unique // 549 + 10 dígitos (normalizePhone)
+  email        String?   @unique // Confirmado con un código; solo para recuperar la clave (normalizeEmail)
   passwordHash String
   name         String
   role         String // "SUPERADMIN" | "ADMIN" | "BARBER"
@@ -77,7 +78,9 @@ model StaffUser {
 // un mismo celular pueda ser barbero en un lado y cliente en otro.
 model Client {
   id              String        @id @default(cuid())
-  phone           String        @unique // 549 + 10 dígitos, verificado por SMS
+  email           String        @unique // Con el que entra, verificado con un código (normalizeEmail)
+  emailVerifiedAt DateTime
+  phone           String        @unique // 549 + 10 dígitos
   phoneVerifiedAt DateTime
   passwordHash    String
   name            String
@@ -103,10 +106,10 @@ model Session {
   @@index([clientId])
 }
 
-// Códigos de verificación por SMS (registro y recuperación de contraseña). Ver src/lib/otp.ts.
+// Códigos de verificación por email (registro y recuperación de contraseña). Ver src/lib/otp.ts.
 model OtpCode {
   id        String    @id @default(cuid())
-  phone     String
+  email     String
   purpose   String // "SIGNUP" | "RESET_CLIENT" | "RESET_STAFF"
   codeHash  String
   attempts  Int       @default(0)
@@ -114,7 +117,7 @@ model OtpCode {
   usedAt    DateTime?
   createdAt DateTime  @default(now())
 
-  @@index([phone, purpose])
+  @@index([email, purpose])
 }
 
 // ---------- Agenda ----------
@@ -228,7 +231,7 @@ model ClientHold {
   @@id([tenantId, clientId])
 }
 
-// Contadores para limitar intentos (logins, SMS, reservas).
+// Contadores para limitar intentos (logins, códigos, reservas).
 // Se guardan en la base para que funcionen con varias instancias en Vercel.
 model RateLimit {
   key     String   @id

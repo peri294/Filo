@@ -80,6 +80,8 @@ async function main() {
     const now = new Date();
     await prisma.client.create({
       data: {
+        email: "cliente@example.com",
+        emailVerifiedAt: now,
         phone: "5491133333333",
         name: "Cliente Demo",
         passwordHash: await hashPassword("demo-cliente-1"),

@@ -20,30 +20,51 @@ import {
   resetPassword,
 } from "@/lib/auth";
 import { prisma } from "@/lib/db";
-import { normalizePhone } from "@/lib/format";
+import { devOutbox } from "@/lib/email";
 import { requestCode, verifyCode } from "@/lib/otp";
 import { hashPassword } from "@/lib/passwords";
-import { devOutbox } from "@/lib/sms";
 import { setTenantActive } from "@/lib/superadmin";
 import { advance, expectBookingError, makeShop, resetDb } from "./fixtures";
 
 const PHONE = "5491160000000";
+const EMAIL = "laura@example.com";
+const OTRO = "otra@example.com";
+const DATOS = { email: EMAIL, phone: PHONE, name: "Laura", password: "clave-segura", acceptTerms: true };
 
-function lastCode(phone = PHONE) {
-  const sms = devOutbox.filter((m) => m.phone === phone).at(-1);
-  return sms?.text.match(/\b(\d{6})\b/)?.[1];
+function lastCode(email = EMAIL) {
+  const mail = devOutbox.filter((m) => m.to === email).at(-1);
+  return mail?.text.match(/\b(\d{6})\b/)?.[1];
 }
 
-async function signUp(phone = PHONE, password = "clave-segura") {
-  await requestCode(phone, "SIGNUP", "1.1.1.1");
-  return registerClient({ phone, code: lastCode(normalizePhone(phone)!)!, name: "Laura", password, acceptTerms: true });
+/** Un código que seguro no es el correcto. */
+const otroCodigo = (code: string) => (code === "000000" ? "111111" : "000000");
+
+async function signUp(datos: Partial<typeof DATOS> = {}) {
+  const input = { ...DATOS, ...datos };
+  await requestCode(input.email, "SIGNUP", "1.1.1.1");
+  return registerClient({ ...input, code: lastCode(input.email)! });
 }
 
-/** Twilio configurado pero sin responder bien. */
-function twilioCaido() {
-  vi.stubEnv("TWILIO_ACCOUNT_SID", "AC-prueba");
-  vi.stubEnv("TWILIO_AUTH_TOKEN", "token-prueba");
-  vi.stubEnv("TWILIO_FROM", "+10000000000");
+/** Un barbero con usuario del panel. */
+async function makeStaff(email: string | null = null) {
+  const shop = await makeShop();
+  return prisma.staffUser.create({
+    data: {
+      phone: PHONE,
+      email,
+      passwordHash: await hashPassword("clave-barbero"),
+      name: "Ana",
+      role: "BARBER",
+      tenantId: shop.tenant.id,
+      barberId: shop.ana.id,
+    },
+  });
+}
+
+/** Resend configurado pero sin responder bien. */
+function resendCaido() {
+  vi.stubEnv("RESEND_API_KEY", "re_prueba");
+  vi.stubEnv("EMAIL_FROM", "Filo <codigos@example.com>");
   vi.stubGlobal("fetch", async () => new Response("caído", { status: 500 }));
   vi.spyOn(console, "error").mockImplementation(() => {});
 }
@@ -67,138 +88,186 @@ afterAll(async () => {
   await prisma.$disconnect();
 });
 
-describe("registro de clientes con código por SMS", () => {
-  it("crea la cuenta con el código y deja la sesión iniciada", async () => {
-    const client = await signUp("11 6000-0000");
-    expect(client.phone).toBe(PHONE);
+describe("registro de clientes con código por email", () => {
+  it("[003-CA-1] crea la cuenta con el código y deja la sesión iniciada", async () => {
+    const client = await signUp({ phone: "11 6000-0000" });
+    expect(client).toMatchObject({ email: EMAIL, phone: PHONE, emailVerifiedAt: new Date() });
     expect((await getCurrentClient())?.id).toBe(client.id);
   });
 
-  it("sin aceptar los términos, con código incorrecto o ya usado, falla", async () => {
-    await requestCode(PHONE, "SIGNUP", "1.1.1.1");
+  it("[003-CA-1] sin aceptar los términos, con código incorrecto o ya usado, falla", async () => {
+    await requestCode(EMAIL, "SIGNUP", "1.1.1.1");
     const code = lastCode()!;
-    const base = { phone: PHONE, name: "Laura", password: "clave-segura", acceptTerms: true };
-    await expectBookingError(registerClient({ ...base, code, acceptTerms: false }), 400);
-    await expectBookingError(registerClient({ ...base, code: code === "000000" ? "111111" : "000000" }), 400);
-    await registerClient({ ...base, code });
+    await expectBookingError(registerClient({ ...DATOS, code, acceptTerms: false }), 400);
+    await expectBookingError(registerClient({ ...DATOS, code: otroCodigo(code) }), 400);
+    await registerClient({ ...DATOS, code });
     jar.clear();
-    await expectBookingError(registerClient({ ...base, code }), 400);
+    await expectBookingError(registerClient({ ...DATOS, code }), 400);
   });
 
-  it("el código vence a los 10 minutos", async () => {
-    await requestCode(PHONE, "SIGNUP", "1.1.1.1");
-    advance(11);
-    await expectBookingError(verifyCode(PHONE, "SIGNUP", lastCode()!), 400);
-  });
+  it("[003-CA-2] con un email o un celular inválido no crea la cuenta", async () => {
+    const pedido = await expectBookingError(requestCode("laura@", "SIGNUP", "1.1.1.1"), 400);
+    expect(pedido.message).toBe("Ingresá un email válido");
+    expect(devOutbox).toHaveLength(0);
 
-  it("después de 5 intentos fallidos el código deja de servir", async () => {
-    await requestCode(PHONE, "SIGNUP", "1.1.1.1");
+    await requestCode(EMAIL, "SIGNUP", "1.1.1.1");
     const code = lastCode()!;
-    const wrong = code === "000000" ? "111111" : "000000";
-    for (let i = 0; i < 5; i++) await expectBookingError(verifyCode(PHONE, "SIGNUP", wrong), 400);
-    await expectBookingError(verifyCode(PHONE, "SIGNUP", code), 400);
+    const email = await expectBookingError(registerClient({ ...DATOS, email: "laura@", code }), 400);
+    expect(email.message).toBe("Ingresá un email válido");
+    const celular = await expectBookingError(registerClient({ ...DATOS, phone: "123", code }), 400);
+    expect(celular.message).toMatch(/celular válido/);
+    expect(await prisma.client.count()).toBe(0);
+    await registerClient({ ...DATOS, code }); // el código no se gastó por un dato mal escrito
   });
 
-  it("con 50 intentos simultáneos solo se evalúan 5: el código correcto en el lugar 50 no entra", async () => {
-    await requestCode(PHONE, "SIGNUP", "1.1.1.1");
-    const code = lastCode()!;
-    const intentos = Array.from({ length: 49 }, (_, i) => String((Number(code) + 1 + i) % 1_000_000).padStart(6, "0"));
-    const resultados = await Promise.allSettled([...intentos, code].map((c) => verifyCode(PHONE, "SIGNUP", c)));
-    expect(resultados.filter((r) => r.status === "fulfilled")).toHaveLength(0);
-    expect((await prisma.otpCode.findFirstOrThrow({ where: { phone: PHONE } })).attempts).toBe(5);
-  });
-
-  it("si el celular ya tiene cuenta, no se manda código: se avisa por SMS al dueño", async () => {
+  it("[003-CA-3] si el email ya tiene cuenta, se le avisa por email y no se manda código", async () => {
     await signUp();
     advance(2);
-    await requestCode(PHONE, "SIGNUP", "1.1.1.1"); // misma respuesta que siempre
-    expect(devOutbox.at(-1)!.text).toMatch(/Ya tenés una cuenta/);
+    devOutbox.length = 0;
+    await requestCode(EMAIL, "SIGNUP", "1.1.1.1"); // misma respuesta que siempre
+    expect(devOutbox).toHaveLength(1);
+    expect(devOutbox[0].text).toMatch(/Ya tenés una cuenta/);
+    expect(lastCode()).toBeUndefined();
+  });
+
+  it("[003-CA-4] se registra con el email escrito con mayúsculas y espacios", async () => {
+    await requestCode(" Laura@Example.com ", "SIGNUP", "1.1.1.1");
+    const client = await registerClient({ ...DATOS, email: "LAURA@example.com", code: lastCode()! });
+    expect(client.email).toBe(EMAIL);
+  });
+
+  it("[003-CA-13] el código vence a los 10 minutos", async () => {
+    await requestCode(EMAIL, "SIGNUP", "1.1.1.1");
+    advance(11);
+    await expectBookingError(verifyCode(EMAIL, "SIGNUP", lastCode()!), 400);
+  });
+
+  it("[003-CA-13] el código sirve una sola vez, aunque se use dos veces juntas", async () => {
+    await requestCode(EMAIL, "SIGNUP", "1.1.1.1");
+    const code = lastCode()!;
+    const usos = await Promise.allSettled([verifyCode(EMAIL, "SIGNUP", code), verifyCode(EMAIL, "SIGNUP", code)]);
+    expect(usos.filter((u) => u.status === "fulfilled")).toHaveLength(1);
+  });
+
+  it("[003-CA-13] después de 5 intentos fallidos el código deja de servir", async () => {
+    await requestCode(EMAIL, "SIGNUP", "1.1.1.1");
+    const code = lastCode()!;
+    for (let i = 0; i < 5; i++) await expectBookingError(verifyCode(EMAIL, "SIGNUP", otroCodigo(code)), 400);
+    await expectBookingError(verifyCode(EMAIL, "SIGNUP", code), 400);
+  });
+
+  it("[003-CA-13] con 50 intentos simultáneos solo se evalúan 5: el código correcto en el lugar 50 no entra", async () => {
+    await requestCode(EMAIL, "SIGNUP", "1.1.1.1");
+    const code = lastCode()!;
+    const intentos = Array.from({ length: 49 }, (_, i) => String((Number(code) + 1 + i) % 1_000_000).padStart(6, "0"));
+    const resultados = await Promise.allSettled([...intentos, code].map((c) => verifyCode(EMAIL, "SIGNUP", c)));
+    expect(resultados.filter((r) => r.status === "fulfilled")).toHaveLength(0);
+    expect((await prisma.otpCode.findFirstOrThrow({ where: { email: EMAIL } })).attempts).toBe(5);
   });
 });
 
-describe("límites de envío de SMS", () => {
-  it("un código por minuto y 5 por día por celular", async () => {
-    await requestCode(PHONE, "SIGNUP", "1.1.1.1");
-    await expectBookingError(requestCode(PHONE, "SIGNUP", "1.1.1.1"), 429);
+describe("límites de envío de códigos", () => {
+  it("[003-CA-14] un código por minuto y 5 por día por email", async () => {
+    await requestCode(EMAIL, "SIGNUP", "1.1.1.1");
+    await expectBookingError(requestCode(EMAIL, "SIGNUP", "1.1.1.1"), 429);
     for (let i = 0; i < 4; i++) {
       advance(2);
-      await requestCode(PHONE, "SIGNUP", "1.1.1.1");
+      await requestCode(EMAIL, "SIGNUP", "1.1.1.1");
     }
     advance(2);
-    await expectBookingError(requestCode(PHONE, "SIGNUP", "1.1.1.1"), 429);
+    await expectBookingError(requestCode(EMAIL, "SIGNUP", "1.1.1.1"), 429);
   });
 
-  it("20 pedidos simultáneos con el mismo celular mandan un solo código", async () => {
-    const pedidos = Array.from({ length: 20 }, () => requestCode(PHONE, "SIGNUP", "1.1.1.1"));
+  it("[003-CA-14] 20 pedidos simultáneos con el mismo email mandan un solo código", async () => {
+    const pedidos = Array.from({ length: 20 }, () => requestCode(EMAIL, "SIGNUP", "1.1.1.1"));
     await Promise.allSettled(pedidos);
     expect(devOutbox).toHaveLength(1);
   });
 
-  it("40 pedidos simultáneos desde una IP con celulares distintos mandan 10 códigos", async () => {
-    const pedidos = Array.from({ length: 40 }, (_, i) => requestCode(`11 6100-${1000 + i}`, "SIGNUP", "2.2.2.2"));
+  it("[003-CA-14] 40 pedidos simultáneos desde una IP con emails distintos mandan 10 códigos", async () => {
+    const pedidos = Array.from({ length: 40 }, (_, i) => requestCode(`c${i}@example.com`, "SIGNUP", "2.2.2.2"));
     await Promise.allSettled(pedidos);
     expect(devOutbox).toHaveLength(10);
   });
 
-  it("10 por hora por IP aunque cambie el celular", async () => {
-    for (let i = 0; i < 10; i++) await requestCode(`54911600000${String(i).padStart(2, "0")}`, "SIGNUP", "2.2.2.2");
-    await expectBookingError(requestCode("5491160000099", "SIGNUP", "2.2.2.2"), 429);
+  it("[003-CA-14] 10 por hora por IP aunque cambie el email", async () => {
+    for (let i = 0; i < 10; i++) await requestCode(`c${i}@example.com`, "SIGNUP", "2.2.2.2");
+    await expectBookingError(requestCode("c99@example.com", "SIGNUP", "2.2.2.2"), 429);
+  });
+
+  it("[003-CA-15] al llegar al tope diario (100) no sale ningún email más hasta el otro día", async () => {
+    await signUp();
+    await prisma.rateLimit.update({ where: { key: "otp:global" }, data: { count: 99 } });
+    await requestCode("c1@example.com", "SIGNUP", "2.2.2.1"); // el número 100
+    devOutbox.length = 0;
+    vi.spyOn(console, "error").mockImplementation(() => {});
+
+    await expectBookingError(requestCode("c2@example.com", "SIGNUP", "2.2.2.2"), 503);
+    advance(2);
+    await requestCode(EMAIL, "RESET_CLIENT", "2.2.2.3"); // no revela que la cuenta existe
+    expect(devOutbox).toHaveLength(0);
+
+    advance(24 * 60);
+    await requestCode("c3@example.com", "SIGNUP", "2.2.2.4");
+    expect(devOutbox).toHaveLength(1);
   });
 });
 
 describe("recuperación de contraseña", () => {
-  it("con un celular sin cuenta responde igual y no manda nada", async () => {
-    await requestCode(PHONE, "RESET_CLIENT", "1.1.1.1");
+  it("[003-CA-9] con un email sin cuenta responde igual y no manda nada", async () => {
+    await requestCode(EMAIL, "RESET_CLIENT", "1.1.1.1");
     expect(devOutbox).toHaveLength(0);
   });
 
-  it("sin SMS configurado en producción responde lo mismo tenga o no cuenta el celular", async () => {
+  it("[003-CA-16] sin email configurado en producción avisa igual, tenga o no cuenta", async () => {
     await signUp();
     advance(2);
     vi.stubEnv("NODE_ENV", "production");
-    vi.stubEnv("TWILIO_ACCOUNT_SID", "");
-    const conCuenta = await expectBookingError(requestCode(PHONE, "RESET_CLIENT", "1.1.1.1"), 503);
-    const sinCuenta = await expectBookingError(requestCode("11 6999-9999", "RESET_CLIENT", "1.1.1.1"), 503);
-    const registro = await expectBookingError(requestCode("11 6999-9998", "SIGNUP", "1.1.1.1"), 503);
+    vi.stubEnv("RESEND_API_KEY", "");
+    const conCuenta = await expectBookingError(requestCode(EMAIL, "RESET_CLIENT", "1.1.1.1"), 503);
+    const sinCuenta = await expectBookingError(requestCode(OTRO, "RESET_CLIENT", "1.1.1.1"), 503);
+    const registro = await expectBookingError(requestCode("c1@example.com", "SIGNUP", "1.1.1.1"), 503);
+    expect(sinCuenta.message).toMatch(/No podemos mandar códigos en este momento/);
     expect(conCuenta.message).toBe(sinCuenta.message);
     expect(registro.message).toBe(sinCuenta.message);
   });
 
-  it("si el proveedor de SMS falla, recuperar la clave no revela que la cuenta existe", async () => {
+  it("[003-CA-9] si el proveedor de email falla, recuperar la clave no revela que la cuenta existe", async () => {
     await signUp();
     advance(2);
-    twilioCaido();
-    await expect(requestCode(PHONE, "RESET_CLIENT", "1.1.1.1")).resolves.toBeUndefined();
-    await expect(requestCode("11 6999-9999", "RESET_CLIENT", "1.1.1.1")).resolves.toBeUndefined();
+    resendCaido();
+    await expect(requestCode(EMAIL, "RESET_CLIENT", "1.1.1.1")).resolves.toBeUndefined();
+    await expect(requestCode(OTRO, "RESET_CLIENT", "1.1.1.1")).resolves.toBeUndefined();
   });
 
-  it("si el proveedor de SMS falla, el registro avisa igual tenga o no cuenta el celular", async () => {
+  it("[003-CA-3] si el proveedor de email falla, el registro avisa igual tenga o no cuenta el email", async () => {
     await signUp();
     advance(2);
-    twilioCaido();
-    const conCuenta = await expectBookingError(requestCode(PHONE, "SIGNUP", "1.1.1.1"), 503);
-    const sinCuenta = await expectBookingError(requestCode("11 6999-9999", "SIGNUP", "1.1.1.1"), 503);
+    resendCaido();
+    const conCuenta = await expectBookingError(requestCode(EMAIL, "SIGNUP", "1.1.1.1"), 503);
+    const sinCuenta = await expectBookingError(requestCode(OTRO, "SIGNUP", "1.1.1.1"), 503);
     expect(conCuenta.message).toBe(sinCuenta.message);
   });
 
-  it("al recuperar la clave, la búsqueda de la cuenta y el SMS quedan para después de responder", async () => {
+  it("[003-CA-9] la búsqueda de la cuenta y el email quedan para después de responder", async () => {
     await signUp();
     advance(2);
     devOutbox.length = 0;
     const pendientes: (() => Promise<void>)[] = [];
-    await requestCode(PHONE, "RESET_CLIENT", "1.1.1.1", (tarea) => void pendientes.push(tarea));
+    await requestCode(EMAIL, "RESET_CLIENT", "1.1.1.1", (tarea) => void pendientes.push(tarea));
     expect(devOutbox).toHaveLength(0);
     expect(pendientes).toHaveLength(1);
     await pendientes[0]();
     expect(devOutbox).toHaveLength(1);
   });
 
-  it("cambia la clave y cierra las demás sesiones", async () => {
+  it("[003-CA-8] cambia la clave y cierra las demás sesiones", async () => {
     await signUp();
     const viejaSesion = new Map(jar);
     advance(2);
-    await requestCode(PHONE, "RESET_CLIENT", "1.1.1.1");
-    await resetPassword("CLIENT", PHONE, lastCode()!, "clave-nueva-1");
+    await requestCode(EMAIL, "RESET_CLIENT", "1.1.1.1");
+    await resetPassword("CLIENT", EMAIL, lastCode()!, "clave-nueva-1");
+    expect((await getCurrentClient())?.email).toBe(EMAIL);
     // La sesión vieja ya no sirve.
     jar.clear();
     for (const [k, v] of viejaSesion) jar.set(k, v);
@@ -208,24 +277,31 @@ describe("recuperación de contraseña", () => {
     expect(await loginClient(PHONE, "clave-nueva-1", "1.1.1.1")).toBeNull();
   });
 
-  it("el personal recupera su clave por su lado, aunque el mismo celular sea cliente", async () => {
-    const shop = await makeShop();
-    await prisma.staffUser.create({
-      data: {
-        phone: PHONE,
-        passwordHash: await hashPassword("clave-barbero"),
-        name: "Ana",
-        role: "BARBER",
-        tenantId: shop.tenant.id,
-        barberId: shop.ana.id,
-      },
-    });
-    await signUp(); // el mismo celular, como cliente
+  it("[003-CA-4] recupera la clave con el email escrito distinto", async () => {
+    await signUp();
     advance(2);
-    await requestCode(PHONE, "RESET_STAFF", "1.1.1.1");
-    await resetPassword("STAFF", PHONE, lastCode()!, "clave-barbero-2");
+    await requestCode("LAURA@Example.com", "RESET_CLIENT", "1.1.1.1");
+    await resetPassword("CLIENT", " Laura@example.com", lastCode()!, "clave-nueva-1");
+    expect((await getCurrentClient())?.email).toBe(EMAIL);
+  });
+
+  it("[003-CA-11] el personal recupera su clave sin tocar su cuenta de cliente con el mismo email", async () => {
+    await makeStaff(EMAIL);
+    await signUp();
+    advance(2);
+    await requestCode(EMAIL, "RESET_STAFF", "1.1.1.1");
+    await resetPassword("STAFF", EMAIL, lastCode()!, "clave-barbero-2");
     expect((await getCurrentStaff())?.role).toBe("BARBER");
+    expect(await loginStaff(PHONE, "clave-barbero-2", "1.1.1.1")).toBeNull();
     expect(await loginClient(PHONE, "clave-segura", "1.1.1.1")).toBeNull(); // la de cliente no cambió
+  });
+
+  it("[003-CA-12] el personal sin email confirmado no recibe nada y la respuesta no lo revela", async () => {
+    await makeStaff(null);
+    await expect(requestCode(EMAIL, "RESET_STAFF", "1.1.1.1")).resolves.toBeUndefined();
+    expect(devOutbox).toHaveLength(0);
+    await expectBookingError(resetPassword("STAFF", EMAIL, "123456", "clave-barbero-2"), 400);
+    expect(await loginStaff(PHONE, "clave-barbero", "1.1.1.1")).toBeNull();
   });
 });
 
@@ -310,13 +386,13 @@ describe("login del personal", () => {
 
 describe("datos que no hace falta guardar", () => {
   it("los límites y los códigos vencidos se borran solos; los vigentes quedan", async () => {
-    await requestCode("11 6200-0001", "SIGNUP", "5.5.5.5");
+    await requestCode("c1@example.com", "SIGNUP", "5.5.5.5");
     await loginStaff("11 6200-0002", "mala", "5.5.5.6");
     advance(25 * 60);
-    await requestCode("11 6200-0003", "SIGNUP", "5.5.5.7");
+    await requestCode("c3@example.com", "SIGNUP", "5.5.5.7");
     const claves = (await prisma.rateLimit.findMany()).map((r) => r.key);
-    expect(claves.sort()).toEqual(["otp:day:5491162000003", "otp:global", "otp:ip:5.5.5.7", "otp:min:5491162000003"]);
-    expect((await prisma.otpCode.findMany()).map((c) => c.phone)).toEqual(["5491162000003"]);
+    expect(claves.sort()).toEqual(["otp:day:c3@example.com", "otp:global", "otp:ip:5.5.5.7", "otp:min:c3@example.com"]);
+    expect((await prisma.otpCode.findMany()).map((c) => c.email)).toEqual(["c3@example.com"]);
   });
 
   it("un intento fallido de login también limpia los límites vencidos", async () => {
