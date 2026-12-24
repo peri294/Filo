@@ -1,6 +1,6 @@
 # 003 · Códigos por email en lugar de SMS
 
-- **Estado:** Borrador <!-- Borrador | Aprobada | Implementada | Descartada -->
+- **Estado:** Aprobada <!-- Borrador | Aprobada | Implementada | Descartada -->
 - **Fecha:** 2026-12-24
 - **Roles afectados:** Cliente / Admin / Barbero / Superadmin
 
@@ -58,12 +58,20 @@ Recuperar la clave:
   cambia, se cierran sus otras sesiones y queda con una sesión nueva.
 - **CA-9** — Dado un email sin cuenta, o un proveedor de email que falla / Cuando alguien pide recuperar la clave /
   Entonces la respuesta es la misma que con una cuenta que existe.
-- **CA-10** — Dado un admin, un barbero o el superadmin con la sesión iniciada / Cuando carga su email en el panel y lo
-  confirma con el código que le llega / Entonces queda guardado solo en su usuario.
+- **CA-10** — Dado un admin, un barbero o el superadmin con la sesión iniciada / Cuando carga su email en el panel con su
+  clave actual y lo confirma con el código que le llega / Entonces queda guardado solo en su usuario. Si el email ya es
+  de otro usuario del panel, la web responde igual y no se guarda.
 - **CA-11** — Dado alguien del personal con email confirmado / Cuando pide recuperar la clave con ese email / Entonces la
   cambia con el código, sin tocar la cuenta de cliente que pueda tener el mismo email.
 - **CA-12** — Dado alguien del personal sin email confirmado / Cuando pide recuperar la clave / Entonces no sale ningún
   email, la respuesta no lo revela, y sigue disponible el plan B de 4.5.
+
+Celular de contacto:
+
+- **CA-17** — Dado un celular que ya está en la cuenta de otro cliente / Cuando alguien se registra con ese celular y otro
+  email / Entonces la cuenta se crea igual, sin avisar que el celular está en otra cuenta.
+- **CA-18** — Dado un cliente con la sesión iniciada / Cuando corrige su celular / Entonces cambia solo en su cuenta y en
+  sus turnos activos que todavía no empezaron; los turnos pasados quedan como estaban.
 
 Códigos y límites:
 
@@ -90,7 +98,7 @@ Códigos y límites:
   de recibir datos.
 - **2.4** — términos y privacidad pasan a nombrar el email y siguen siendo borradores.
 
-### Enmienda propuesta (sin aplicar: la tiene que aprobar el dueño, art. 9)
+### Enmienda (aprobada por el dueño el 2026-12-24, art. 9; va en el mismo cambio, 9.2)
 
 - **4.1:** "por IP y por celular" pasa a "por IP y por cuenta (el email o el celular con que se entra)".
 - **4.2:** "**Códigos por email:** de un solo uso, con vencimiento y con límites por email, por IP y un tope diario
@@ -111,6 +119,7 @@ Códigos y límites:
 | Campo del código | Código que te llegó por email |
 | Error de formato | Ingresá un email válido |
 | Error de ingreso (clientes) | Email o contraseña incorrectos |
+| Mis turnos | Cambiar celular |
 | Panel, personal sin email | Cargá tu email para poder recuperar tu contraseña. |
 | Asunto del email | Tu código de Filo |
 | Cuerpo del email | Tu código es 123456. Vence en 10 minutos. No se lo pases a nadie. Si no lo pediste, ignorá este email. |
@@ -121,15 +130,16 @@ Códigos y límites:
 1. Registrar un dominio: el proveedor de email no permite mandar a clientes desde `vercel.app`.
 2. Crear la cuenta del proveedor (se propone Resend, gratis hasta 100 emails por día) y verificar ahí el dominio.
 3. Cargar sus credenciales en Vercel, solo en Production.
-4. Confirmar que en producción no haya cuentas de clientes: al no haber salido nunca un SMS, no debería haber ninguna. Si
-   hay, no tienen email y habría que decidir qué hacer con ellas antes de migrar.
+
+El dueño confirmó el 2026-12-24 que hoy no hay clientes, así que no hay cuentas para pasar de celular a email.
 
 ## Preguntas abiertas
 
-- [ ] **1.** ¿Con qué entra el personal al panel? Se propone que siga con **celular y clave**, y que el email sea solo para
-      recuperarla: nadie tiene que aprender nada nuevo. La alternativa es que también entre con email.
-- [ ] **2.** ¿Puede haber dos cuentas de cliente con el mismo celular? Se propone que **sí**: como ya no se verifica, si
-      fuera único alguien podría registrar el celular de otro y dejarlo sin cuenta. La contra es que una persona puede
-      crear varias cuentas y sacar más de un turno.
-- [ ] **3.** ¿El cliente puede corregir su celular desde su cuenta? Se propone que **sí**: sin código, es más fácil
-      escribirlo mal, y el local lo usa para escribirle. Si es así, se agrega su criterio antes de aprobar.
+Respondidas por el dueño el 2026-12-24.
+
+- [x] **1.** ¿Con qué entra el personal al panel? **Sigue con celular y clave**; el email sirve solo para recuperarla. (Se
+      descartó que también entre con email.)
+- [x] **2.** ¿Puede haber dos cuentas de cliente con el mismo celular? **Sí** (CA-17): como ya no se verifica, si fuera único
+      alguien podría registrar el celular de otro y dejarlo sin cuenta. Se acepta que una persona pueda crear varias
+      cuentas y sacar más de un turno.
+- [x] **3.** ¿El cliente puede corregir su celular desde su cuenta? **Sí** (CA-18).
