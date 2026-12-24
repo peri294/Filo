@@ -7,7 +7,7 @@ Una carpeta por funcionalidad o cambio de comportamiento, numerada: `NNN-nombre-
 | Nº | Spec | Estado |
 | --- | --- | --- |
 | 001 | [PostgreSQL en producción y despliegue en Vercel](001-postgres-produccion/spec.md) | Implementada |
-| 002 | [Rubros: barbería, peluquería y estética](002-rubros/spec.md) | Aprobada |
+| 002 | [Rubros: barbería, peluquería y estética](002-rubros/spec.md) | Implementada |
 
 ## Próximas
 

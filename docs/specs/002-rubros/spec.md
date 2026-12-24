@@ -1,6 +1,6 @@
 # 002 · Rubros: barbería, peluquería y estética
 
-- **Estado:** Aprobada <!-- Borrador | Aprobada | Implementada | Descartada -->
+- **Estado:** Implementada <!-- Borrador | Aprobada | Implementada | Descartada -->
 - **Fecha:** 2026-12-23
 - **Roles afectados:** Cliente / Admin / Barbero / Superadmin
 

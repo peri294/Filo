@@ -22,16 +22,18 @@ Cada tarea se hace con TDD (🔴 test que falla → 🟢 mínimo código → �
       `tests/rubros.test.ts` › "[002-CA-5] ninguna pantalla del local tiene un rubro escrito fijo"
 - [x] **T7** — Páginas de la plataforma con textos neutros, selector en el alta y nombre "Filo" · Cubre: CA-8 · Test:
       `tests/rubros.test.ts` › "[002-CA-8] las páginas de la plataforma no nombran un solo rubro"
-- [ ] **T8** — Docs (`AGENTS.md`, `README.md`, `.env.example`) y revisión en el celular · Verificación: `npm run check`;
+- [x] **T8** — Docs (`AGENTS.md`, `README.md`, `.env.example`) y revisión en el celular · Verificación: `npm run check`;
       recorrer un local de cada rubro y comparar el texto visible de la barbería demo antes y después
 
 ## Cierre
 
-- [ ] `npm run check` en verde
-- [ ] Todos los CA tienen test
-- [ ] Spec en estado `Implementada` y actualizada a lo que se construyó
-- [ ] `AGENTS.md` / `README.md` al día si cambió alguna regla o ubicación
-- [ ] El dueño revisó `NEXT_PUBLIC_BRAND_NAME` en Vercel
+- [x] `npm run check` en verde
+- [x] Todos los CA tienen test
+- [x] Spec en estado `Implementada` y actualizada a lo que se construyó
+- [x] `AGENTS.md` / `README.md` al día si cambió alguna regla o ubicación
+
+**Antes de mergear (dueño):** si en Vercel existe `NEXT_PUBLIC_BRAND_NAME`, borrarla o ponerle "Filo". Si no, la web
+publicada sigue diciendo "Turnos Barbería".
 
 ## Bitácora
 
@@ -41,3 +43,4 @@ Una línea por sesión, la escriba el agente que sea. Es lo primero que lee la s
 | --- | --- | --- | --- |
 | 2026-12-23 | Claude (Claude Code) | El dueño pidió abrir la plataforma a otros rubros y aprobó la enmienda 2.1.0 (1.1, 1.3 y 5.4), ya aplicada. Spec en borrador. | El dueño responde las preguntas abiertas y aprueba (o no) la spec; después, plan. |
 | 2026-12-23 | Claude (Claude Code) | El dueño aprobó la spec: "profesional" en peluquería y estética, el rubro lo cambia el admin y la plataforma se llama "Filo". Plan y tareas escritos. | El dueño revisa el plan. Después, T1. |
+| 2026-12-23 | Claude (Claude Code) | Plan aprobado. T1 a T8 hechas con TDD: 16 tests nuevos en `tests/rubros.test.ts`. Los tres rubros se dieron de alta y recorrieron en el celular; en la barbería demo, el texto visible cambió solo en el nombre de la plataforma y el selector de rubro. Spec cerrada como `Implementada`. | El dueño revisa `NEXT_PUBLIC_BRAND_NAME` en Vercel y decide el PR. Pendiente aparte: los horarios de Configuración se salen de ancho en el celular (ya pasaba antes). |

@@ -108,6 +108,8 @@ dejar `npm run check` en verde o explicar por qué no.
 - `src/lib/otp.ts` + `src/lib/sms.ts`: códigos por SMS (Twilio) con límites contra el bombeo de SMS.
 - `src/lib/admin-config.ts`: configuración del local, servicios y barberos. `src/lib/metrics.ts`: métricas.
 - `src/lib/superadmin.ts`: alta y suspensión de barberías.
+- `src/lib/rubros.ts`: rubros y sus palabras (`palabras(tenant.rubro)`). Ningún texto en pantalla nombra "barbería" o
+  "barbero" escrito fijo: lo controla `tests/rubros.test.ts`. Las páginas de la plataforma dicen "local" y "profesional".
 - `src/lib/schedule.ts`: horario por día (JSON `weeklyHours`); `src/lib/time.ts`: hora de Argentina; `src/lib/format.ts`: celulares y precios.
 - `src/lib/http.ts`: `handle`, `handleSameSite`, `handleStaff(request, roles, fn)`, `handleClient`, `clientIp`.
 
