@@ -27,6 +27,13 @@ export function weekRowsPayload(rows: WeekRows) {
   }));
 }
 
+/**
+ * En el celular, los dos campos comparten renglón solo si la hora entra completa ("09:00 a. m."). Con pantalla táctil
+ * no hace falta el ícono del reloj: tocar el campo ya abre el selector.
+ */
+const timeInput =
+  "input min-w-32 flex-1 px-2 py-2 sm:min-w-0 sm:px-3 pointer-coarse:min-w-24 pointer-coarse:[&::-webkit-calendar-picker-indicator]:hidden";
+
 /** Una fila por día: abierto o cerrado, apertura y cierre, y copiar el horario a los demás días. */
 export function WeekHoursFields({
   value,
@@ -50,7 +57,7 @@ export function WeekHoursFields({
   };
 
   return (
-    <fieldset className="space-y-2">
+    <fieldset className="min-w-0 space-y-2">
       <legend className="label">{legend}</legend>
       {WEEK.map((d) => {
         const day = value[d.value];
@@ -69,38 +76,41 @@ export function WeekHoursFields({
               <span className={day.open ? "text-ink" : "text-muted"}>{d.label}</span>
             </label>
             {day.open ? (
-              <div className="flex flex-1 items-center gap-2">
-                <input
-                  id={`${idPrefix}-${d.value}-from`}
-                  type="time"
-                  className="input min-w-0 flex-1 px-3 py-2"
-                  step={unit * 60}
-                  value={day.from}
-                  onChange={(e) => update(d.value, { from: e.target.value })}
-                  aria-label={`${d.label}: desde`}
-                  required
-                />
-                <span className="text-sm text-muted">a</span>
-                <input
-                  id={`${idPrefix}-${d.value}-to`}
-                  type="time"
-                  className="input min-w-0 flex-1 px-3 py-2"
-                  step={unit * 60}
-                  value={day.to}
-                  onChange={(e) => update(d.value, { to: e.target.value })}
-                  aria-label={`${d.label}: hasta`}
-                  required
-                />
+              <>
+                {/* En el celular las horas van en su propio renglón y el botón de copiar queda al lado del día. */}
+                <div className="order-last flex min-w-0 basis-full flex-wrap items-center gap-2 sm:order-none sm:flex-1 sm:flex-nowrap">
+                  <input
+                    id={`${idPrefix}-${d.value}-from`}
+                    type="time"
+                    className={timeInput}
+                    step={unit * 60}
+                    value={day.from}
+                    onChange={(e) => update(d.value, { from: e.target.value })}
+                    aria-label={`${d.label}: desde`}
+                    required
+                  />
+                  <span className="text-sm text-muted">a</span>
+                  <input
+                    id={`${idPrefix}-${d.value}-to`}
+                    type="time"
+                    className={timeInput}
+                    step={unit * 60}
+                    value={day.to}
+                    onChange={(e) => update(d.value, { to: e.target.value })}
+                    aria-label={`${d.label}: hasta`}
+                    required
+                  />
+                </div>
                 <button
                   type="button"
-                  className="btn-ghost shrink-0 px-2.5 py-2"
+                  className="btn-ghost ml-auto shrink-0 px-2.5 py-2 sm:ml-0"
                   onClick={() => copyToOpenDays(d.value)}
                   title="Copiar este horario a los demás días marcados"
                   aria-label={`Copiar el horario del ${d.label.toLowerCase()} a los demás días marcados`}
                 >
                   <CopyCheck className="size-4" aria-hidden />
                 </button>
-              </div>
+              </>
             ) : (
               <span className="text-sm text-muted">No</span>
             )}
