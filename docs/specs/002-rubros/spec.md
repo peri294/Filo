@@ -1,6 +1,6 @@
 # 002 · Rubros: barbería, peluquería y estética
 
-- **Estado:** Borrador <!-- Borrador | Aprobada | Implementada | Descartada -->
+- **Estado:** Aprobada <!-- Borrador | Aprobada | Implementada | Descartada -->
 - **Fecha:** 2026-12-23
 - **Roles afectados:** Cliente / Admin / Barbero / Superadmin
 
@@ -43,7 +43,7 @@ Cada uno con ID estable; el test que lo prueba lleva el ID en su nombre junto co
   responde 400 con "Elegí el rubro del local" y no se guarda nada.
 - **CA-3** — Dado un local creado antes de este cambio / Cuando se aplica la migración / Entonces queda como barbería.
 - **CA-4** — Dado el admin de un local / Cuando cambia el rubro en Configuración / Entonces cambia solo el de su local
-  y los turnos, servicios y profesionales quedan igual. (Depende de la pregunta 2.)
+  y los turnos, servicios y profesionales quedan igual.
 - **CA-5** — Dada una peluquería o un centro de estética / Cuando se arma cualquier texto de su página, su panel o un
   error de reserva / Entonces usa las palabras de su rubro y ninguno dice "barbería" ni "barbero".
 - **CA-6** — Dada una barbería / Cuando se arman esos mismos textos / Entonces son iguales a los de hoy.
@@ -77,7 +77,7 @@ Cada uno con ID estable; el test que lo prueba lleva el ID en su nombre junto co
 
 ## Textos de UI
 
-Palabras de cada rubro (la columna de profesional depende de la pregunta 1):
+Palabras de cada rubro:
 
 | Rubro | El local | Quien atiende | Ícono |
 | --- | --- | --- | --- |
@@ -103,13 +103,17 @@ Plataforma:
 | Inicio | ¿Tenés una barbería? | ¿Tenés un local? |
 | Mis turnos, vacío | Entrá a la página de tu barbería para reservar. | Entrá a la página de tu local para reservar. |
 | Superadmin | Nueva barbería | Nuevo local |
+| Nombre de la plataforma | Turnos Barbería | Filo |
+| Alta y Configuración | (no existe) | Rubro: Barbería, Peluquería o Centro de estética |
 | Error del rubro | (no existe) | Elegí el rubro del local |
 
 ## Preguntas abiertas
 
-- [ ] **1.** ¿Cómo se llama a quien atiende en peluquerías y estética? Propuesta: "profesional" en los dos, que sirve
-      para cualquier persona. Alternativa: "peluquero/a" y "esteticista".
-- [ ] **2.** ¿Quién puede cambiar el rubro después del alta? Propuesta: el admin, desde Configuración. Alternativa: solo
-      el superadmin.
-- [ ] **3.** ¿Cómo se llama la plataforma? Hoy figura "Turnos Barbería" en el inicio, al pie de cada local y en la
-      imagen que se ve al compartir un link, y no sirve para los otros rubros. Propuesta: "Filo".
+Respondidas por el dueño el 2026-12-23.
+
+- [x] **1.** ¿Cómo se llama a quien atiende en peluquerías y estética? **"Profesional" en los dos**: sirve para cualquier
+      persona. (Se descartó "peluquero/a" y "esteticista".)
+- [x] **2.** ¿Quién puede cambiar el rubro después del alta? **El admin, desde Configuración.** (Se descartó que solo
+      pueda el superadmin.)
+- [x] **3.** ¿Cómo se llama la plataforma? **"Filo"**, en lugar de "Turnos Barbería". Queda a cargo del dueño averiguar si
+      está registrada como marca antes de salir a vender; no frena la spec.
