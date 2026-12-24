@@ -6,6 +6,7 @@ import { KeyRound, Loader2, Pencil, Plus } from "lucide-react";
 import { ActionButton, request } from "@/components/admin-controls";
 import { FormMessage } from "@/components/admin-config-forms";
 import { WeekHoursFields, weekRowsFrom, weekRowsPayload, type WeekRows } from "@/components/week-hours";
+import { mayuscula, palabras } from "@/lib/rubros";
 import { describeWeek } from "@/lib/schedule";
 
 export type BarberValues = {
@@ -120,7 +121,8 @@ function payload(d: Draft) {
 }
 
 /** Crear el usuario del barbero o asignarle una clave nueva. */
-function AccessForm({ barber, onDone }: { barber: BarberValues; onDone: () => void }) {
+function AccessForm({ barber, rubro, onDone }: { barber: BarberValues; rubro: string; onDone: () => void }) {
+  const { profesional } = palabras(rubro);
   const router = useRouter();
   const [phone, setPhone] = useState("");
   const [password, setPassword] = useState("");
@@ -145,12 +147,12 @@ function AccessForm({ barber, onDone }: { barber: BarberValues; onDone: () => vo
       <p className="text-sm text-muted">
         {hasUser
           ? "Clave nueva para su usuario. Usalo solo si no puede recuperarla por SMS: se le cierran las sesiones abiertas."
-          : "Con un usuario, el barbero entra al panel y ve su agenda y sus métricas."}
+          : `Con un usuario, el ${profesional} entra al panel y ve su agenda y sus métricas.`}
       </p>
       {!hasUser && (
         <div>
           <label htmlFor={`${prefix}-phone`} className="label">
-            Celular del barbero
+            Celular del {profesional}
           </label>
           <input
             id={`${prefix}-phone`}
@@ -196,7 +198,17 @@ function AccessForm({ barber, onDone }: { barber: BarberValues; onDone: () => vo
   );
 }
 
-function BarberItem({ barber, unit, localHours }: { barber: BarberValues; unit: number; localHours: string }) {
+function BarberItem({
+  barber,
+  rubro,
+  unit,
+  localHours,
+}: {
+  barber: BarberValues;
+  rubro: string;
+  unit: number;
+  localHours: string;
+}) {
   const router = useRouter();
   const [mode, setMode] = useState<"view" | "edit" | "access">("view");
 
@@ -246,7 +258,7 @@ function BarberItem({ barber, unit, localHours }: { barber: BarberValues; unit: 
         </p>
       </div>
       {mode === "access" ? (
-        <AccessForm barber={barber} onDone={() => setMode("view")} />
+        <AccessForm barber={barber} rubro={rubro} onDone={() => setMode("view")} />
       ) : (
         <div className="flex flex-wrap gap-2">
           <button type="button" className="btn-ghost px-3 py-2 text-sm" onClick={() => setMode("edit")}>
@@ -284,11 +296,13 @@ function BarberItem({ barber, unit, localHours }: { barber: BarberValues; unit: 
 
 export function BarbersEditor({
   barbers,
+  rubro,
   unit,
   localHours,
   canAddMe,
 }: {
   barbers: BarberValues[];
+  rubro: string;
   unit: number;
   localHours: string;
   canAddMe: boolean;
@@ -299,12 +313,13 @@ export function BarbersEditor({
   const [withLogin, setWithLogin] = useState(true);
   const [phone, setPhone] = useState("");
   const [password, setPassword] = useState("");
+  const { profesional, profesionales } = palabras(rubro);
   const nextOrder = barbers.reduce((max, b) => Math.max(max, b.sortOrder + 1), 0);
 
   return (
     <section className="card space-y-4">
       <div className="flex items-center justify-between gap-2">
-        <h2 className="font-semibold">Barberos</h2>
+        <h2 className="font-semibold">{mayuscula(profesionales)}</h2>
         {!creating && (
           <button type="button" className="btn-ghost px-3 py-2 text-sm" onClick={() => setCreating(true)}>
             <Plus className="size-4" aria-hidden /> Nuevo
@@ -312,15 +327,15 @@ export function BarbersEditor({
         )}
       </div>
       <p className="text-sm text-muted">
-        Cada barbero tiene su agenda. Los dados de baja no reciben turnos nuevos ni entran al panel; los que tienen
-        turnos no se pueden borrar.
+        Cada {profesional} tiene su agenda. Los dados de baja no reciben turnos nuevos ni entran al panel; los que
+        tienen turnos no se pueden borrar.
       </p>
 
       {creating && (
         <div className="rounded-xl border border-brass/40 p-4">
           <BarberForm
             unit={unit}
-            submitLabel="Agregar barbero"
+            submitLabel={`Agregar ${profesional}`}
             initial={{ name: "", sortOrder: String(nextOrder), ownHours: false, hours: weekRowsFrom(localHours) }}
             onCancel={() => setCreating(false)}
             extra={
@@ -404,11 +419,11 @@ export function BarbersEditor({
       )}
 
       {barbers.length === 0 ? (
-        <p className="text-sm text-muted">Todavía no hay barberos. Agregá al menos uno para recibir turnos.</p>
+        <p className="text-sm text-muted">Todavía no hay {profesionales}. Agregá al menos uno para recibir turnos.</p>
       ) : (
         <ul className="space-y-2">
           {barbers.map((b) => (
-            <BarberItem key={b.id} barber={b} unit={unit} localHours={localHours} />
+            <BarberItem key={b.id} barber={b} rubro={rubro} unit={unit} localHours={localHours} />
           ))}
         </ul>
       )}

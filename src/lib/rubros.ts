@@ -11,9 +11,10 @@ export type Palabras = {
   rubro: string;
   esteLocal: string;
   elLocal: string;
-  delLocal: string;
   /** "esta barbería está suspendida" */
   suspendido: string;
+  /** "para reactivarla" */
+  reactivarlo: string;
   profesional: string;
   profesionales: string;
 };
@@ -23,8 +24,8 @@ const PALABRAS: Record<Rubro, Palabras> = {
     rubro: "Barbería",
     esteLocal: "esta barbería",
     elLocal: "la barbería",
-    delLocal: "de la barbería",
     suspendido: "suspendida",
+    reactivarlo: "reactivarla",
     profesional: "barbero",
     profesionales: "barberos",
   },
@@ -32,8 +33,8 @@ const PALABRAS: Record<Rubro, Palabras> = {
     rubro: "Peluquería",
     esteLocal: "esta peluquería",
     elLocal: "la peluquería",
-    delLocal: "de la peluquería",
     suspendido: "suspendida",
+    reactivarlo: "reactivarla",
     profesional: "profesional",
     profesionales: "profesionales",
   },
@@ -41,8 +42,8 @@ const PALABRAS: Record<Rubro, Palabras> = {
     rubro: "Centro de estética",
     esteLocal: "este centro de estética",
     elLocal: "el centro de estética",
-    delLocal: "del centro de estética",
     suspendido: "suspendido",
+    reactivarlo: "reactivarlo",
     profesional: "profesional",
     profesionales: "profesionales",
   },

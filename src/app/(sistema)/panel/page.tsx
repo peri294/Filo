@@ -4,6 +4,7 @@ import { BarChart3, ChevronLeft, ChevronRight, ExternalLink, MessageCircle, Sett
 import { getCurrentStaff } from "@/lib/auth";
 import { ACTIVE_STATUSES, getAgenda, hasStarted, weekStartOf } from "@/lib/booking";
 import { cancelReasonLabel, formatPrice, STATUS_LABEL, whatsappLink } from "@/lib/format";
+import { mayuscula, palabras } from "@/lib/rubros";
 import { hoursFor } from "@/lib/schedule";
 import {
   addDaysToKey,
@@ -21,7 +22,7 @@ import { LoginForm, LogoutButton } from "@/components/auth-forms";
 import { StatusScreen } from "@/components/status-screen";
 import { pageMetadata } from "../../seo";
 
-export const metadata = pageMetadata({ title: "Panel", description: "Panel de la barbería.", noIndex: true });
+export const metadata = pageMetadata({ title: "Panel", description: "Panel del local.", noIndex: true });
 
 const STATUS_DOT: Record<string, string> = {
   CONFIRMADO: "bg-ok",
@@ -49,7 +50,7 @@ export default async function PanelPage({ searchParams }: PageProps<"/panel">) {
       <div className="mx-auto max-w-md space-y-6">
         <div>
           <h1 className="font-display text-3xl uppercase">Panel</h1>
-          <p className="mt-1 text-sm text-muted">Para barberías: ingresá con tu celular y contraseña.</p>
+          <p className="mt-1 text-sm text-muted">Para locales: ingresá con tu celular y contraseña.</p>
         </div>
         <LoginForm endpoint="/api/panel/ingresar" redirectTo="/panel" recoverHref="/panel/recuperar" />
       </div>
@@ -57,15 +58,16 @@ export default async function PanelPage({ searchParams }: PageProps<"/panel">) {
   }
   if (user.role === "SUPERADMIN") redirect("/superadmin");
   const tenant = user.tenant!;
+  const p = palabras(tenant.rubro);
   if (!tenant.active) {
     return (
       <StatusScreen
         icon={Store}
-        eyebrow="Suspendida"
-        title="Esta barbería está suspendida"
+        eyebrow={mayuscula(p.suspendido)}
+        title={`${mayuscula(p.esteLocal)} está ${p.suspendido}`}
         actions={<LogoutButton endpoint="/api/panel/salir" redirectTo="/panel" className="btn-ghost" />}
       >
-        <p>Comunicate con soporte para reactivarla.</p>
+        <p>Comunicate con soporte para {p.reactivarlo}.</p>
       </StatusScreen>
     );
   }
@@ -133,7 +135,7 @@ export default async function PanelPage({ searchParams }: PageProps<"/panel">) {
       </div>
 
       {isAdmin && barbers.length > 1 && (
-        <nav aria-label="Filtrar por barbero" className="flex flex-wrap gap-2">
+        <nav aria-label={`Filtrar por ${p.profesional}`} className="flex flex-wrap gap-2">
           {[
             { id: null as string | null, name: "Todos" },
             ...barbers.map((b) => ({ id: b.id as string | null, name: b.name })),
@@ -373,11 +375,12 @@ export default async function PanelPage({ searchParams }: PageProps<"/panel">) {
           times={times}
           barbers={blockable.map(({ id, name }) => ({ id, name }))}
           allowAll={isAdmin}
+          rubro={tenant.rubro}
         />
       ) : (
         isAdmin && (
           <p className="card text-sm text-muted">
-            Todavía no cargaste barberos.{" "}
+            Todavía no cargaste {p.profesionales}.{" "}
             <Link href="/panel/configuracion" className="text-ink underline underline-offset-2">
               Agregalos en Configuración
             </Link>{" "}

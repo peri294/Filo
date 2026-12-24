@@ -13,8 +13,8 @@ const p = palabras(tenant.rubro);
 new BookingError(409, `Ya tenés un turno activo en ${p.esteLocal}. …`);
 ```
 
-`palabras(rubro)` devuelve: `rubro` ("Barbería", para el encabezado), `esteLocal`, `elLocal`, `delLocal`, `profesional`
-y `profesionales`. Solo el local cambia de género; "barbero" y "profesional" llevan los mismos artículos. No importa
+`palabras(rubro)` devuelve: `rubro` ("Barbería", para el encabezado), `esteLocal`, `elLocal`, `suspendido`,
+`reactivarlo`, `profesional` y `profesionales`. Solo el local cambia de género; "barbero" y "profesional" llevan los mismos artículos. No importa
 nada de la base ni de React, así lo pueden usar el servidor y los componentes de cliente.
 
 Hoy hay **71 textos fijos en 29 archivos** con "barbería" o "barbero". Se dividen en dos:

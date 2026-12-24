@@ -9,7 +9,7 @@ import { pageMetadata } from "../../../seo";
 
 export const metadata = pageMetadata({
   title: "Configuración",
-  description: "Configuración de la barbería.",
+  description: "Configuración del local.",
   noIndex: true,
 });
 
@@ -51,6 +51,7 @@ export default async function ConfigPage() {
       />
 
       <BarbersEditor
+        rubro={tenant.rubro}
         unit={tenant.slotDurationMin}
         localHours={tenant.weeklyHours}
         canAddMe={!user.barberId}

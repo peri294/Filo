@@ -18,7 +18,7 @@ export default async function IngresarPage({ searchParams }: PageProps<"/cuenta/
     <div className="mx-auto max-w-md space-y-6">
       <div>
         <h1 className="font-display text-3xl uppercase">Ingresar</h1>
-        <p className="mt-1 text-sm text-muted">Con tu cuenta reservás en cualquier barbería y ves todos tus turnos.</p>
+        <p className="mt-1 text-sm text-muted">Con tu cuenta reservás en cualquier local y ves todos tus turnos.</p>
       </div>
       <LoginForm
         endpoint="/api/cuenta/ingresar"

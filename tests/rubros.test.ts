@@ -1,4 +1,4 @@
-import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 // Cookies en memoria en lugar de las de Next (no hay un pedido HTTP real en los tests).
 const jar = vi.hoisted(() => new Map<string, string>());
@@ -45,6 +45,10 @@ beforeEach(async () => {
   jar.clear();
 });
 
+afterEach(() => {
+  vi.unstubAllEnvs();
+});
+
 afterAll(async () => {
   vi.useRealTimers();
   await prisma.$disconnect();
@@ -67,7 +71,6 @@ describe("palabras de cada rubro", () => {
     expect(palabras("ESTETICA")).toMatchObject({
       rubro: "Centro de estética",
       esteLocal: "este centro de estética",
-      delLocal: "del centro de estética",
       profesional: "profesional",
     });
     expect(palabras("PELUQUERIA")).toMatchObject({ rubro: "Peluquería", esteLocal: "esta peluquería" });
@@ -78,8 +81,8 @@ describe("palabras de cada rubro", () => {
       rubro: "Barbería",
       esteLocal: "esta barbería",
       elLocal: "la barbería",
-      delLocal: "de la barbería",
       suspendido: "suspendida",
+      reactivarlo: "reactivarla",
       profesional: "barbero",
       profesionales: "barberos",
     });
@@ -284,5 +287,36 @@ describe("elegir el rubro", () => {
     expect((await prisma.tenant.findUniqueOrThrow({ where: { id: mio.tenant.id } })).rubro).toBe("PELUQUERIA");
     expect((await prisma.tenant.findUniqueOrThrow({ where: { id: ajeno.tenant.id } })).rubro).toBe("BARBERIA");
     expect(await contenido()).toEqual(antes);
+  });
+});
+
+describe("pantallas", () => {
+  // Las páginas y componentes que ve el cliente o el personal de un local puntual.
+  const DEL_LOCAL = [
+    "src/app/[slug]",
+    "src/app/(sistema)/panel",
+    "src/components/admin-config-forms.tsx",
+    "src/components/admin-controls.tsx",
+    "src/components/barbers-editor.tsx",
+    "src/components/booking-wizard.tsx",
+    "src/components/ticket-actions.tsx",
+    "src/components/week-hours.tsx",
+  ];
+
+  it("[002-CA-5] ninguna pantalla del local tiene un rubro escrito fijo", () => {
+    expect(textosConRubroFijo(...DEL_LOCAL)).toEqual([]);
+  });
+
+  it("[002-CA-8] las páginas de la plataforma no nombran un solo rubro", () => {
+    const deLaPlataforma = textosConRubroFijo("src/app", "src/components", "src/lib/brand.ts").filter(
+      (t) => !DEL_LOCAL.some((ruta) => t.startsWith(ruta)),
+    );
+    expect(deLaPlataforma).toEqual([]);
+  });
+
+  it("[002-CA-8] la plataforma se llama Filo", () => {
+    vi.stubEnv("NEXT_PUBLIC_BRAND_NAME", "");
+    vi.resetModules();
+    return expect(import("@/lib/brand").then((m) => m.BRAND_NAME)).resolves.toBe("Filo");
   });
 });

@@ -18,9 +18,9 @@ Cada tarea se hace con TDD (🔴 test que falla → 🟢 mínimo código → �
 - [x] **T5** — Rubro en Configuración: `settingsSchema` y `updateSettings` · Cubre: CA-2, CA-4 · Test:
       `tests/rubros.test.ts` › "[002-CA-2] la configuración sin rubro o con uno inválido da 400", "[002-CA-4] cambiar el
       rubro solo afecta al local del admin y no toca sus turnos"
-- [ ] **T6** — Pantallas del local y de su panel: palabras, ícono y selector en Configuración · Cubre: CA-5 · Test:
+- [x] **T6** — Pantallas del local y de su panel: palabras, ícono y selector en Configuración · Cubre: CA-5 · Test:
       `tests/rubros.test.ts` › "[002-CA-5] ninguna pantalla del local tiene un rubro escrito fijo"
-- [ ] **T7** — Páginas de la plataforma con textos neutros, selector en el alta y nombre "Filo" · Cubre: CA-8 · Test:
+- [x] **T7** — Páginas de la plataforma con textos neutros, selector en el alta y nombre "Filo" · Cubre: CA-8 · Test:
       `tests/rubros.test.ts` › "[002-CA-8] las páginas de la plataforma no nombran un solo rubro"
 - [ ] **T8** — Docs (`AGENTS.md`, `README.md`, `.env.example`) y revisión en el celular · Verificación: `npm run check`;
       recorrer un local de cada rubro y comparar el texto visible de la barbería demo antes y después

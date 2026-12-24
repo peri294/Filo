@@ -41,7 +41,7 @@ export function CreateTenantForm() {
     const err = await request("/api/superadmin/barberias", "POST", form);
     setBusy(false);
     if (err) return setError(err);
-    setOk(`Barbería creada: /${form.slug}. Pasale al admin su celular y clave.`);
+    setOk(`Local creado: /${form.slug}. Pasale al admin su celular y clave.`);
     setForm(EMPTY);
     setSlugTouched(false);
     router.refresh();
@@ -59,10 +59,10 @@ export function CreateTenantForm() {
   return (
     <form onSubmit={submit} className="card space-y-4">
       <h2 className="flex items-center gap-2 font-semibold">
-        <Plus className="size-4 text-brass" aria-hidden /> Nueva barbería
+        <Plus className="size-4 text-brass" aria-hidden /> Nuevo local
       </h2>
       <div className="grid gap-3 sm:grid-cols-2">
-        {field("name", "Nombre de la barbería", { maxLength: 80 })}
+        {field("name", "Nombre del local", { maxLength: 80 })}
         <RubroSelect id="t-rubro" value={form.rubro} onChange={(rubro) => setForm((f) => ({ ...f, rubro }))} />
         <div>
           <label htmlFor="t-slug" className="label">
@@ -96,7 +96,7 @@ export function CreateTenantForm() {
       <FormMessage error={error} ok={ok} />
       <button type="submit" className="btn-primary w-full sm:w-auto" disabled={busy}>
         {busy && <Loader2 className="size-4 animate-spin" aria-hidden />}
-        Crear barbería
+        Crear local
       </button>
     </form>
   );

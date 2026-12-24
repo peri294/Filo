@@ -1,12 +1,14 @@
 import { cache } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Bookmark, CalendarDays, CheckCircle2, Clock, LogIn, Scissors, User, UserRound } from "lucide-react";
+import { Bookmark, CalendarDays, CheckCircle2, Clock, LogIn, User, UserRound } from "lucide-react";
 import { getCurrentClient } from "@/lib/auth";
 import { canSelfCancel, getAppointmentByToken, SELF_CANCEL_MIN_HOURS } from "@/lib/booking";
 import { cancelReasonLabel, formatPrice, STATUS_LABEL, whatsappLink } from "@/lib/format";
+import { mayuscula, palabras } from "@/lib/rubros";
 import { formatLongDate, formatTime } from "@/lib/time";
 import { CopyButton } from "@/components/copy-button";
+import { RubroIcon } from "@/components/rubro-icon";
 import { TicketActions } from "@/components/ticket-actions";
 import { pageMetadata } from "../../../seo";
 
@@ -88,7 +90,7 @@ export default async function TurnoPage({ params, searchParams }: PageProps<"/[s
 
         <dl className="grid gap-3 text-sm sm:grid-cols-2">
           <div className="flex items-center gap-2">
-            <Scissors className="size-4 shrink-0 text-brass" aria-hidden />
+            <RubroIcon rubro={appt.tenant.rubro} className="size-4 shrink-0 text-brass" />
             <dt className="sr-only">Servicio</dt>
             <dd>
               {appt.service.name} · {formatPrice(appt.price)}
@@ -106,7 +108,7 @@ export default async function TurnoPage({ params, searchParams }: PageProps<"/[s
           </div>
           <div className="flex items-center gap-2">
             <UserRound className="size-4 shrink-0 text-brass" aria-hidden />
-            <dt className="sr-only">Barbero</dt>
+            <dt className="sr-only">{mayuscula(palabras(appt.tenant.rubro).profesional)}</dt>
             <dd>Con {appt.barber.name}</dd>
           </div>
           <div className="flex items-center gap-2">
@@ -140,6 +142,7 @@ export default async function TurnoPage({ params, searchParams }: PageProps<"/[s
       ) : (
         <TicketActions
           token={token}
+          rubro={appt.tenant.rubro}
           status={appt.status}
           expiresAt={appt.expiresAt?.toISOString() ?? null}
           notified={appt.clientNotifiedAt !== null}
