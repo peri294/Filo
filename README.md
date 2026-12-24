@@ -62,8 +62,9 @@ verificada por SMS, para reservar en cualquier barbería de la plataforma.
 - Sesiones propias en base de datos: cookie `httpOnly`, `secure`, `sameSite=lax` con id aleatorio de 256 bits; en la
   base se guarda solo su hash SHA-256. Cookies separadas para personal y clientes. Cambiar la clave cierra las sesiones.
 - Códigos SMS hasheados, con vencimiento, intentos limitados y tope diario global contra el **bombeo de SMS**.
-- **Rate limiting** persistido en la base (funciona con varias instancias serverless): login por IP y por celular
-  (solo cuentan los intentos fallidos), envío de SMS y reservas por IP.
+- **Rate limiting** persistido en la base (funciona con varias instancias serverless) y atómico, así los pedidos
+  simultáneos no lo esquivan: login por IP y por celular (solo cuentan los intentos fallidos), códigos, envío de SMS y
+  reservas por IP. Los límites y códigos vencidos se borran solos.
 - Chequeo del header `Origin` en las mutaciones (protección CSRF), control de acceso por rol (`SUPERADMIN` / `ADMIN` / `BARBER`).
 - Cabeceras: `X-Frame-Options: DENY`; páginas privadas con `Cache-Control: no-store`, `Referrer-Policy: no-referrer`
   y `noindex`.

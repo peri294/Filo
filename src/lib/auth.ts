@@ -5,7 +5,7 @@ import { BookingError } from "@/lib/errors";
 import { normalizePhone } from "@/lib/format";
 import { verifyCode } from "@/lib/otp";
 import { hashPassword, passwordProblem, verifyPassword } from "@/lib/passwords";
-import { consume, isLimited, resetLimit } from "@/lib/rate-limit";
+import { consume, giveBack, purgeExpiredLimits, resetLimit } from "@/lib/rate-limit";
 
 /**
  * Dos tipos de sesión con cookies separadas:
@@ -110,21 +110,23 @@ const failKeys = (scope: string, phone: string, ip: string) => ({
   phone: `login:${scope}:phone:${phone}`,
 });
 
-/** Si esta IP o este celular ya acumularon demasiados intentos fallidos. No suma nada. */
-async function loginBlocked(scope: string, phone: string, ip: string) {
+/**
+ * Cuenta el intento antes de mirar la clave (si se contara después, muchos intentos simultáneos pasarían juntos).
+ * Devuelve false si esta IP o este celular ya acumularon demasiados fallidos. Si la clave era correcta, el intento
+ * se devuelve con loginSucceeded.
+ */
+async function startAttempt(scope: string, phone: string, ip: string) {
   const keys = failKeys(scope, phone, ip);
-  return (await isLimited(keys.ip, MAX_FAILS_PER_IP)) || (await isLimited(keys.phone, MAX_FAILS_PER_PHONE));
+  if (!(await consume(keys.ip, MAX_FAILS_PER_IP, WINDOW_MS))) return false;
+  if (await consume(keys.phone, MAX_FAILS_PER_PHONE, WINDOW_MS)) return true;
+  await giveBack(keys.ip);
+  return false;
 }
 
-async function recordLoginFailure(scope: string, phone: string, ip: string) {
+/** Los fallidos de la IP quedan: si no, quien prueba claves ajenas los borraría entrando con su propia cuenta. */
+async function loginSucceeded(scope: string, phone: string, ip: string) {
   const keys = failKeys(scope, phone, ip);
-  await consume(keys.ip, MAX_FAILS_PER_IP, WINDOW_MS);
-  await consume(keys.phone, MAX_FAILS_PER_PHONE, WINDOW_MS);
-}
-
-async function clearLoginFailures(scope: string, phone: string, ip: string) {
-  const keys = failKeys(scope, phone, ip);
-  await resetLimit(keys.ip);
+  await giveBack(keys.ip);
   await resetLimit(keys.phone);
 }
 
@@ -139,28 +141,28 @@ const WRONG_LOGIN = "Celular o contraseña incorrectos";
 /** Devuelve un mensaje de error, o null si el login fue correcto. */
 export async function loginStaff(rawPhone: string, password: string, ip: string): Promise<string | null> {
   const phone = normalizePhone(rawPhone) ?? "invalido";
-  if (await loginBlocked("staff", phone, ip)) return TOO_MANY_ATTEMPTS;
+  if (!(await startAttempt("staff", phone, ip))) return TOO_MANY_ATTEMPTS;
   const user = await prisma.staffUser.findUnique({ where: { phone } });
   const ok = await checkPassword(password, user?.passwordHash);
   if (!user || !ok || !user.active) {
-    await recordLoginFailure("staff", phone, ip);
+    await purgeExpiredLimits();
     return WRONG_LOGIN;
   }
-  await clearLoginFailures("staff", phone, ip);
+  await loginSucceeded("staff", phone, ip);
   await startSession("STAFF", user.id);
   return null;
 }
 
 export async function loginClient(rawPhone: string, password: string, ip: string): Promise<string | null> {
   const phone = normalizePhone(rawPhone) ?? "invalido";
-  if (await loginBlocked("client", phone, ip)) return TOO_MANY_ATTEMPTS;
+  if (!(await startAttempt("client", phone, ip))) return TOO_MANY_ATTEMPTS;
   const client = await prisma.client.findUnique({ where: { phone } });
   const ok = await checkPassword(password, client?.passwordHash);
   if (!client || !ok) {
-    await recordLoginFailure("client", phone, ip);
+    await purgeExpiredLimits();
     return WRONG_LOGIN;
   }
-  await clearLoginFailures("client", phone, ip);
+  await loginSucceeded("client", phone, ip);
   await startSession("CLIENT", client.id);
   return null;
 }
