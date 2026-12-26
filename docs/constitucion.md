@@ -1,6 +1,6 @@
 # Constitución del proyecto
 
-- **Versión:** 3.0.0
+- **Versión:** 3.1.0
 - **Vigente desde:** 2026-10-17
 - **Aprueba enmiendas:** solo el dueño del proyecto.
 
@@ -75,6 +75,11 @@ turno mientras el barbero no contesta.
 
 **3.8** Todas las fechas y horas de negocio se calculan en **hora de Argentina** (`src/lib/time.ts`), nunca en la
 hora del servidor.
+
+**3.9** **Turnos cargados por el local.** El personal puede cargar turnos a personas sin cuenta. Nacen confirmados y no
+cuentan para el turno activo por cliente (3.2), la espera del pago en efectivo (3.5) ni el tope de reservas por IP
+(8.1), que son para reservas de la web. La protección contra reservas dobles vale igual.
+*Por qué:* esos límites frenan abusos de desconocidos; acá el local ya habló con la persona y decide sobre su agenda.
 
 ## 4. Seguridad y anti-abuso
 
@@ -194,3 +199,4 @@ parche (1.0.1) si solo se aclara una redacción. Cada cambio se anota abajo.
 | 2.0.0 | 2026-10-20 | 5.2: PostgreSQL también en desarrollo y tests (se quita SQLite). 7.6: los tests tampoco usan la base de producción. Spec 001. Aprobado por el dueño. |
 | 2.1.0 | 2026-12-23 | 1.1: además de barberías, peluquerías y centros de estética. 1.3 (nuevo): vocabulario; el código y la base conservan los nombres actuales. 5.4: no se guardan datos de salud. Spec 002. Aprobado por el dueño. |
 | 3.0.0 | 2026-12-24 | 4.2 y 4.5: los códigos y la recuperación de la clave van por email en lugar de SMS. 4.1: el límite de ingresos es por IP y por cuenta. 5.4: proveedor de email en lugar del de SMS. Spec 003. Aprobado por el dueño. |
+| 3.1.0 | 2026-12-26 | 3.9 (nuevo): el local puede cargar turnos a personas sin cuenta, fuera de los límites de las reservas de la web. Spec 004. Aprobado por el dueño. |

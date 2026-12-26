@@ -1,6 +1,6 @@
 # 004 · Turnos cargados por el local
 
-- **Estado:** Borrador <!-- Borrador | Aprobada | Implementada | Descartada -->
+- **Estado:** Aprobada <!-- Borrador | Aprobada | Implementada | Descartada -->
 - **Fecha:** 2026-12-24
 - **Roles afectados:** Admin / Barbero (y Cliente, que ve ese horario ocupado)
 
@@ -94,7 +94,7 @@ Cada uno con ID estable; el test que lo prueba lleva el ID en su nombre junto co
 
 ## Reglas que toca
 
-- **3.2 y 8.1 — hay que aclararlas.** Tal como están escritas alcanzan a cualquier turno (ver la enmienda).
+- **3.2 y 8.1 — se aclararon.** Tal como estaban escritas alcanzaban a cualquier turno (ver la enmienda).
 - **3.5** — la espera de 15 minutos es para reservas de la web. El local ya habló con la persona: su turno nace
   confirmado (ver la enmienda).
 - **2.1 y 2.3** — se carga desde el celular en una sola pantalla. Reservar en la web sigue igual.
@@ -109,7 +109,7 @@ Cada uno con ID estable; el test que lo prueba lleva el ID en su nombre junto co
 - **5.4** — se guarda solo el nombre y, si lo dan, el celular, sin notas. El borrador de privacidad pasa a decir que el
   local también puede cargar esos datos.
 
-### Enmienda propuesta (sin aprobar; no se aplica hasta que el dueño la apruebe, art. 9)
+### Enmienda (aprobada por el dueño el 2026-12-26, art. 9; va en el mismo cambio, 9.2)
 
 - **3.9** (nuevo): "**Turnos cargados por el local.** El personal puede cargar turnos a personas sin cuenta. Nacen
   confirmados y no cuentan para el turno activo por cliente (3.2), la espera del pago en efectivo (3.5) ni el tope de
@@ -139,9 +139,11 @@ Cada uno con ID estable; el test que lo prueba lleva el ID en su nombre junto co
 
 ## Preguntas abiertas
 
-- [ ] **1.** ¿El celular es obligatorio? **Recomendado: opcional.** Quien pasa por la puerta no siempre lo quiere dar. A
+Respondidas por el dueño el 2026-12-26, con las tres recomendaciones.
+
+- [x] **1.** ¿El celular es obligatorio? **No, es opcional.** Quien pasa por la puerta no siempre lo quiere dar. A
       cambio, sin celular no hay WhatsApp y esa persona no se cuenta como cliente en las métricas.
-- [ ] **2.** ¿Se pueden anotar turnos de hoy que ya pasaron? **Recomendado: sí, solo los de hoy.** Así el local puede
+- [x] **2.** ¿Se pueden anotar turnos de hoy que ya pasaron? **Sí, solo los de hoy.** Así el local puede
       anotar a la tarde a quien atendió a la mañana sin turno, y las métricas quedan completas.
-- [ ] **3.** ¿Se aprueba la enmienda 3.1.0? **Recomendado: sí.** Sin ella, el local no podría cargar dos turnos a la misma
+- [x] **3.** ¿Se aprueba la enmienda 3.1.0? **Sí.** Sin ella, el local no podría cargar dos turnos a la misma
       persona ni más de tres por hora.
