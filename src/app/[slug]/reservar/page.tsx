@@ -1,7 +1,6 @@
 import { notFound, redirect } from "next/navigation";
 import { getCurrentClient } from "@/lib/auth";
-import { activeBarbers, bookableDates } from "@/lib/booking";
-import { prisma } from "@/lib/db";
+import { activeBarbers, activeServices, bookableDates } from "@/lib/booking";
 import { mayuscula, palabras } from "@/lib/rubros";
 import { findTenantBySlug } from "@/lib/tenant";
 import { formatLongDate, formatShortDay, zonedInstant } from "@/lib/time";
@@ -30,10 +29,7 @@ export default async function ReservarPage({ params, searchParams }: PageProps<"
     redirect(`/cuenta/ingresar?volver=${encodeURIComponent(back)}`);
   }
 
-  const [services, barbers] = await Promise.all([
-    prisma.service.findMany({ where: { tenantId: tenant.id, active: true }, orderBy: { sortOrder: "asc" } }),
-    activeBarbers(tenant.id),
-  ]);
+  const [services, barbers] = await Promise.all([activeServices(tenant.id), activeBarbers(tenant.id)]);
   const dates = bookableDates(tenant).map((key) => ({
     key,
     label: formatShortDay(key),

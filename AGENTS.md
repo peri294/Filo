@@ -106,6 +106,8 @@ dejar `npm run check` en verde o explicar por qué no.
 - `src/lib/tenant.ts`: **único lugar** que resuelve la barbería (`findTenantBySlug`, `requireActiveTenant`, slugs reservados).
   Para subdominios o dominios propios, traducir host → slug acá (vía `proxy.ts`).
 - `src/lib/booking.ts`: reservas, disponibilidad por barbero, vencimientos, cancelaciones, agenda y permisos (`canManage`).
+  `createAppointment` es la reserva de la web; `createShopAppointment`, el turno que carga el local (`origin: "LOCAL"`, sin
+  cuenta de cliente y fuera de los límites de la web, constitución 3.9).
 - `src/lib/auth.ts`: sesiones (tabla `Session`, cookies separadas STAFF/CLIENT), login, registro, recuperación, `requireStaff`.
 - `src/lib/otp.ts` + `src/lib/email.ts`: códigos por email (Resend) con límites contra el abuso.
 - `src/lib/admin-config.ts`: configuración del local, servicios y barberos. `src/lib/metrics.ts`: métricas.

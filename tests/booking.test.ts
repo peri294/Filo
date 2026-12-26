@@ -616,7 +616,7 @@ describe("datos de contacto del cliente", () => {
     expect((await prisma.client.findUniqueOrThrow({ where: { id: client.id } })).phone).toBe("5491160000001");
     expect((await prisma.client.findUniqueOrThrow({ where: { id: otro.id } })).phone).toBe("5491160000000");
     const celular = async (id: string) =>
-      (await prisma.appointment.findUniqueOrThrow({ where: { id } })).clientPhone.slice(-1);
+      (await prisma.appointment.findUniqueOrThrow({ where: { id } })).clientPhone!.slice(-1);
     expect(await Promise.all([activo, pasado, cancelado, ajeno].map((a) => celular(a.id)))).toEqual([
       "1",
       "0",

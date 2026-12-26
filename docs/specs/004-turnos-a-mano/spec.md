@@ -1,6 +1,6 @@
 # 004 · Turnos cargados por el local
 
-- **Estado:** Aprobada <!-- Borrador | Aprobada | Implementada | Descartada -->
+- **Estado:** Implementada <!-- Borrador | Aprobada | Implementada | Descartada -->
 - **Fecha:** 2026-12-24
 - **Roles afectados:** Admin / Barbero (y Cliente, que ve ese horario ocupado)
 
@@ -127,6 +127,7 @@ Cada uno con ID estable; el test que lo prueba lleva el ID en su nombre junto co
 | Ayuda | Para quien te llama, te escribe o pasa por el local. Queda confirmado. |
 | Campos | Servicio · Profesional · Horario · Nombre · Celular (opcional) |
 | Botón | Cargar turno |
+| Al cargarlo | Turno de Rosa cargado a las 09:00. |
 | Sin horarios | No quedan horarios libres para ese servicio este día. |
 | Marca en la agenda | Cargado por el local |
 | WhatsApp | Hola Ana! Te anoté un turno: Corte con Juan el sábado 26 de diciembre a las 15:00. |
@@ -136,6 +137,7 @@ Cada uno con ID estable; el test que lo prueba lleva el ID en su nombre junto co
 | Error: ocupado | Ese horario ya está ocupado. Elegí otro. |
 | Error: día anterior | No se pueden cargar turnos en días que ya pasaron |
 | Error: fuera de horario | Ese horario no está disponible para ese profesional |
+| Error: día no abierto | Ese día no se puede reservar |
 
 ## Preguntas abiertas
 

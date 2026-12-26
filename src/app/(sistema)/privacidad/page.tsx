@@ -18,6 +18,10 @@ export default function PrivacidadPage() {
         profesional, fecha, estado y asistencia. También guardamos la dirección IP desde la que reservás, para prevenir
         abusos.
       </p>
+      <p>
+        Si pedís un turno por teléfono, por mensaje o en persona, el local puede cargarlo con tu nombre y, si se lo das,
+        tu celular, aunque no tengas cuenta.
+      </p>
       <h2 className="font-semibold">Para qué los usamos</h2>
       <p>
         Para gestionar tus reservas, verificar tu email, permitirte recuperar la contraseña y prevenir abusos. Cada

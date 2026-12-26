@@ -23,16 +23,15 @@ desde qué momento se ofrecen: en la web, ahora más la anticipación mínima; e
 | Capa | Archivo | Cambio |
 | --- | --- | --- |
 | Base | `prisma/schema.prisma` + migración nueva | Ver "Datos y migración" |
-| Lógica | `src/lib/booking.ts` | `getShopAvailability` y `createShopAppointment(staff, tenant, input)`; `slotsByBarber` recibe desde cuándo ofrecer horarios |
-| Lógica | `src/lib/format.ts` | `clientWhatsapp(turno)`: link con el mensaje según el origen, o `null` sin celular (hoy está en la página del panel) |
+| Lógica | `src/lib/booking.ts` | `getShopAvailability` y `createShopAppointment(staff, tenant, input)`; `slotsByBarber` recibe desde cuándo ofrecer horarios; `clientWhatsapp(turno)`: link con el mensaje según el origen, o `null` sin celular (antes estaba en la página del panel) |
 | Lógica | `src/lib/metrics.ts` | Personas por cuenta o por celular, y cuántos turnos quedaron sin celular |
 | API | `src/app/api/panel/turnos/route.ts` (nueva, `POST`) y `src/app/api/panel/horarios/route.ts` (nueva, `GET`) | `handleStaff`; validan con Zod y delegan |
 | UI | `src/components/shop-appointment-form.tsx` (nuevo) | Formulario en una pantalla; pide los horarios al elegir servicio o profesional |
-| UI | `src/app/(sistema)/panel/page.tsx` | Formulario debajo de la agenda del día y arriba de "Bloquear horario"; marca "Cargado por el local"; WhatsApp solo si hay celular; "Cancelar" en los ya empezados sin asistencia |
+| UI | `src/app/(sistema)/panel/page.tsx` | Botón que abre el formulario, arriba de la agenda del día para tenerlo a mano en el celular; marca "Cargado por el local"; WhatsApp solo si hay celular; "Cancelar" en los ya empezados sin asistencia |
 | UI | `src/app/(sistema)/panel/metricas/page.tsx` | Aclaración de los turnos sin celular |
 | UI | `src/app/[slug]/turno/[token]/page.tsx` | Un turno sin cuenta no tiene dueño que lo gestione |
 | UI | `src/app/(sistema)/privacidad/page.tsx` | El local también puede cargar nombre y celular (sigue siendo borrador) |
-| Tests | `tests/booking.test.ts`, `tests/format.test.ts`, `tests/fixtures.ts` | Casos de la spec y helper `loadByShop` |
+| Tests | `tests/turnos-del-local.test.ts` (nuevo), `tests/fixtures.ts` | Casos de la spec y helper `loadByShop` |
 | Docs | `AGENTS.md`, `README.md` | La función nueva y la regla 3.9 |
 
 ## Datos y migración
