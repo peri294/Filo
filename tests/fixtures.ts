@@ -1,7 +1,13 @@
 import { expect, vi } from "vitest";
 import { BookingError } from "@/lib/errors";
 import { prisma } from "@/lib/db";
-import { createAppointment, getAvailability, type CreateAppointmentInput } from "@/lib/booking";
+import {
+  createAppointment,
+  createShopAppointment,
+  getAvailability,
+  type CreateAppointmentInput,
+  type ShopAppointmentInput,
+} from "@/lib/booking";
 import type { Tenant } from "@/lib/db";
 import type { Rubro } from "@/lib/rubros";
 import { zonedInstant } from "@/lib/time";
@@ -78,6 +84,18 @@ export async function book(
     { date: MIERCOLES, time: "10:00", paymentMethod: "EFECTIVO", ...input },
     opts.ip ?? `10.0.0.${++n}`,
   );
+}
+
+/** Turno que carga el admin del local: por defecto, un corte con Ana el miércoles a las 10, sin celular. */
+export async function loadByShop(shop: Shop, input: Partial<ShopAppointmentInput> = {}) {
+  return createShopAppointment(adminOf(shop), shop.tenant, {
+    serviceId: shop.corte,
+    barberId: shop.ana.id,
+    date: MIERCOLES,
+    time: "10:00",
+    name: "Rosa",
+    ...input,
+  });
 }
 
 export async function expectBookingError(promise: Promise<unknown>, status: number) {

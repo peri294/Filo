@@ -98,6 +98,13 @@ export default async function MetricasPage({ searchParams }: PageProps<"/panel/m
         <Stat label="Recurrentes" value={String(m.returningClients)} />
         <Stat label="Sin marcar" value={String(m.pendingMark)} hint="Turnos pasados sin asistencia" />
       </div>
+      {m.withoutPhone > 0 && (
+        <p className="text-sm text-muted">
+          {m.withoutPhone === 1
+            ? "1 turno sin celular no cuenta como cliente."
+            : `${m.withoutPhone} turnos sin celular no cuentan como clientes.`}
+        </p>
+      )}
       {m.pendingMark > 0 && (
         <p className="text-sm text-muted">
           Marcá &quot;Vino&quot; o &quot;No vino&quot; en la agenda para que los ingresos y las ausencias sean exactos.

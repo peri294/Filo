@@ -2,12 +2,13 @@ import { randomBytes, randomInt } from "node:crypto";
 import { Prisma, type Barber } from "@/generated/prisma/client";
 import { isUniqueViolation, prisma, type Tenant } from "@/lib/db";
 import { BookingError } from "@/lib/errors";
-import { normalizePhone } from "@/lib/format";
+import { normalizePhone, whatsappLink } from "@/lib/format";
 import { mayuscula, palabras } from "@/lib/rubros";
 import { parseWeeklyHours, type DayHours } from "@/lib/schedule";
 import { notTakingBookings } from "@/lib/tenant";
 import {
   addDaysToKey,
+  formatLongDate,
   formatTime,
   isDateKey,
   isTimeKey,
@@ -107,10 +108,19 @@ export function activeBarbers(tenantId: string) {
   });
 }
 
+export function activeServices(tenantId: string) {
+  return prisma.service.findMany({ where: { tenantId, active: true }, orderBy: { sortOrder: "asc" } });
+}
+
 export type SlotOption = { time: string; available: boolean };
 
-/** Para cada barbero, los inicios posibles del día y si están libres. */
-async function slotsByBarber(tenant: Tenant, dateKey: string, durationMs: number, barbers: Barber[]) {
+/** En la web, los horarios se ofrecen con la anticipación mínima del local. */
+function earliestForClients(tenant: Tenant) {
+  return new Date(Date.now() + tenant.minNoticeMin * MINUTE);
+}
+
+/** Para cada barbero, los inicios posibles del día desde `earliest` y si están libres. */
+async function slotsByBarber(tenant: Tenant, dateKey: string, durationMs: number, barbers: Barber[], earliest: Date) {
   const dayStart = zonedInstant(dateKey, "00:00");
   const dayEnd = zonedInstant(addDaysToKey(dateKey, 1), "00:00");
   const locks = await prisma.slotLock.findMany({
@@ -118,7 +128,6 @@ async function slotsByBarber(tenant: Tenant, dateKey: string, durationMs: number
     select: { barberId: true, startsAt: true },
   });
   const taken = new Set(locks.map((l) => `${l.barberId}|${l.startsAt.getTime()}`));
-  const earliest = Date.now() + tenant.minNoticeMin * MINUTE;
 
   const result = new Map<string, Map<string, boolean>>();
   for (const barber of barbers) {
@@ -131,7 +140,7 @@ async function slotsByBarber(tenant: Tenant, dateKey: string, durationMs: number
     for (const start of unitStarts(open, close, tenant.slotDurationMin)) {
       const end = new Date(start.getTime() + durationMs);
       if (end > close) break;
-      if (start.getTime() < earliest) continue;
+      if (start < earliest) continue;
       const free = unitStarts(start, end, LOCK_UNIT_MIN).every((u) => !taken.has(`${barber.id}|${u.getTime()}`));
       slots.set(formatTime(start), free);
     }
@@ -161,7 +170,8 @@ export async function getAvailability(tenant: Tenant, dateKey: string, serviceId
   if (!bookableDates(tenant).includes(dateKey)) return { dateKey, open: false, slots: [] as SlotOption[] };
 
   await releaseExpired();
-  const byBarber = await slotsByBarber(tenant, dateKey, durationMsFor(service.durationMin, tenant), barbers);
+  const durationMs = durationMsFor(service.durationMin, tenant);
+  const byBarber = await slotsByBarber(tenant, dateKey, durationMs, barbers, earliestForClients(tenant));
 
   // Un horario está libre si al menos uno de los barberos considerados lo tiene libre.
   const merged = new Map<string, boolean>();
@@ -235,7 +245,7 @@ export async function createAppointment(
   const barbers = await candidateBarbers(tenant, input.barberId);
   if (!bookableDates(tenant).includes(input.date)) throw new BookingError(400, "Ese día no se puede reservar");
   const durationMs = durationMsFor(service.durationMin, tenant);
-  const byBarber = await slotsByBarber(tenant, input.date, durationMs, barbers);
+  const byBarber = await slotsByBarber(tenant, input.date, durationMs, barbers, earliestForClients(tenant));
 
   const offered = barbers.filter((b) => byBarber.get(b.id)?.has(input.time));
   if (offered.length === 0) throw new BookingError(400, "Ese horario no está disponible para reservar");
@@ -456,6 +466,127 @@ export async function markAttendance(staff: StaffScope, id: string, attendance: 
   if (appt.status !== "CONFIRMADO") throw new BookingError(409, "Solo se marca la asistencia de turnos confirmados");
   if (!hasStarted(appt)) throw new BookingError(409, "El turno todavía no empezó");
   await prisma.appointment.update({ where: { id }, data: { attendance } });
+}
+
+export const MAX_CLIENT_NAME = 60;
+
+export type ShopAppointmentInput = {
+  serviceId: number;
+  barberId: string;
+  date: string;
+  time: string;
+  name: string;
+  phone?: string;
+};
+
+/**
+ * Horarios en los que el personal puede cargar un turno. A diferencia de la web, hoy se ofrece el día entero,
+ * sin anticipación mínima: también se anota a quien ya se está atendiendo o ya se atendió.
+ */
+async function shopSlots(staff: StaffScope, tenant: Tenant, dateKey: string, serviceId: number, barberId: string) {
+  if (!isDateKey(dateKey)) throw new BookingError(400, "Fecha inválida");
+  const barber = (await activeBarbers(tenant.id)).find(
+    (b) => b.id === barberId && canManage(staff, { tenantId: b.tenantId, barberId: b.id }),
+  );
+  if (!barber) throw new BookingError(404, `${mayuscula(palabras(tenant.rubro).profesional)} no encontrado`);
+  const service = await findService(tenant, serviceId);
+  if (dateKey < todayKey()) throw new BookingError(400, "No se pueden cargar turnos en días que ya pasaron");
+  if (!bookableDates(tenant).includes(dateKey)) throw new BookingError(400, "Ese día no se puede reservar");
+
+  await releaseExpired();
+  const durationMs = durationMsFor(service.durationMin, tenant);
+  const byBarber = await slotsByBarber(tenant, dateKey, durationMs, [barber], zonedInstant(dateKey, "00:00"));
+  return { barber, service, durationMs, slots: byBarber.get(barber.id)! };
+}
+
+export async function getShopAvailability(
+  staff: StaffScope,
+  tenant: Tenant,
+  dateKey: string,
+  serviceId: number,
+  barberId: string,
+) {
+  const { slots } = await shopSlots(staff, tenant, dateKey, serviceId, barberId);
+  return { slots: [...slots].map(([time, available]): SlotOption => ({ time, available })) };
+}
+
+/**
+ * El personal carga un turno para alguien sin cuenta (llamó, escribió o pasó por el local). Nace confirmado y no
+ * cuenta para los límites de la web (constitución 3.9): no crea ClientHold ni guarda la IP.
+ */
+export async function createShopAppointment(staff: StaffScope, tenant: Tenant, input: ShopAppointmentInput) {
+  const name = input.name.trim();
+  if (!name || name.length > MAX_CLIENT_NAME) {
+    throw new BookingError(400, `Ingresá el nombre (hasta ${MAX_CLIENT_NAME} letras)`);
+  }
+  const rawPhone = input.phone?.trim();
+  const phone = rawPhone ? normalizePhone(rawPhone) : null;
+  if (rawPhone && !phone) {
+    throw new BookingError(400, "Ingresá un celular válido con código de área, o dejalo vacío");
+  }
+  if (!isTimeKey(input.time)) throw new BookingError(400, "Elegí un horario");
+
+  const { barber, service, durationMs, slots } = await shopSlots(
+    staff,
+    tenant,
+    input.date,
+    input.serviceId,
+    input.barberId,
+  );
+  const free = slots.get(input.time);
+  if (free === undefined) {
+    throw new BookingError(400, `Ese horario no está disponible para ese ${palabras(tenant.rubro).profesional}`);
+  }
+  const taken = new BookingError(409, "Ese horario ya está ocupado. Elegí otro.");
+  if (!free) throw taken;
+
+  const startsAt = zonedInstant(input.date, input.time);
+  const endsAt = new Date(startsAt.getTime() + durationMs);
+  try {
+    return await prisma.appointment.create({
+      data: {
+        tenantId: tenant.id,
+        barberId: barber.id,
+        origin: "LOCAL",
+        code: generateCode(),
+        accessToken: randomBytes(24).toString("base64url"),
+        startsAt,
+        endsAt,
+        clientName: name,
+        clientPhone: phone,
+        serviceId: service.id,
+        price: service.price,
+        paymentMethod: "EFECTIVO",
+        status: "CONFIRMADO",
+        confirmedAt: new Date(),
+        slotLocks: { create: lockRows(barber.id, startsAt, endsAt) },
+      },
+      select: { id: true },
+    });
+  } catch (e) {
+    if (isUniqueViolation(e)) throw taken; // se ocupó mientras tanto: lo frena SlotLock
+    throw e;
+  }
+}
+
+type WhatsappData = {
+  origin: string;
+  clientName: string;
+  clientPhone: string | null;
+  code: string;
+  startsAt: Date;
+  service: { name: string };
+  barber: { name: string };
+};
+
+/** Link para escribirle al cliente de un turno, o null si no dejó celular. */
+export function clientWhatsapp(appt: WhatsappData) {
+  if (!appt.clientPhone) return null;
+  const text =
+    appt.origin === "LOCAL"
+      ? `Te anoté un turno: ${appt.service.name} con ${appt.barber.name} el ${formatLongDate(appt.startsAt)} a las ${formatTime(appt.startsAt)}.`
+      : `Te escribo por tu turno ${appt.code}.`;
+  return whatsappLink(appt.clientPhone, `Hola ${appt.clientName}! ${text}`);
 }
 
 export type BlockInput = { barberId: string; date: string; from: string; to: string; reason?: string };

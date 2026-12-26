@@ -2,8 +2,16 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { BarChart3, ChevronLeft, ChevronRight, ExternalLink, MessageCircle, Settings, Store } from "lucide-react";
 import { getCurrentStaff } from "@/lib/auth";
-import { ACTIVE_STATUSES, getAgenda, hasStarted, weekStartOf } from "@/lib/booking";
-import { cancelReasonLabel, formatPrice, STATUS_LABEL, whatsappLink } from "@/lib/format";
+import {
+  ACTIVE_STATUSES,
+  activeServices,
+  bookableDates,
+  clientWhatsapp,
+  getAgenda,
+  hasStarted,
+  weekStartOf,
+} from "@/lib/booking";
+import { cancelReasonLabel, formatPrice, STATUS_LABEL } from "@/lib/format";
 import { mayuscula, palabras } from "@/lib/rubros";
 import { hoursFor } from "@/lib/schedule";
 import {
@@ -19,6 +27,7 @@ import {
 } from "@/lib/time";
 import { ActionButton, BlockForm } from "@/components/admin-controls";
 import { LoginForm, LogoutButton } from "@/components/auth-forms";
+import { ShopAppointmentForm } from "@/components/shop-appointment-form";
 import { StaffEmail } from "@/components/staff-email";
 import { StatusScreen } from "@/components/status-screen";
 import { pageMetadata } from "../../seo";
@@ -40,8 +49,28 @@ function gridTimes(opening: string, closing: string, unit: number) {
   return out;
 }
 
-function clientWhatsapp(a: { clientPhone: string; clientName: string; code: string }) {
-  return whatsappLink(a.clientPhone, `Hola ${a.clientName}! Te escribo por tu turno ${a.code}.`);
+type WhatsappButtonProps = { appt: Parameters<typeof clientWhatsapp>[0]; className: string };
+
+/** Escribirle al cliente. No aparece si no dejó celular. */
+function WhatsappButton({ appt, className }: WhatsappButtonProps) {
+  const href = clientWhatsapp(appt);
+  if (!href) return null;
+  return (
+    <a
+      href={href}
+      target="_blank"
+      rel="noopener noreferrer"
+      className={className}
+      aria-label={`WhatsApp a ${appt.clientName}`}
+    >
+      <MessageCircle className="size-4" aria-hidden />
+    </a>
+  );
+}
+
+/** Uno que ya empezó no se cancela (se marca la asistencia), salvo que el local lo haya cargado por error. */
+function canCancel(a: { status: string; startsAt: Date; origin: string; attendance: string | null }) {
+  return a.status !== "CONFIRMADO" || !hasStarted(a) || (a.origin === "LOCAL" && !a.attendance);
 }
 
 export default async function PanelPage({ searchParams }: PageProps<"/panel">) {
@@ -77,7 +106,10 @@ export default async function PanelPage({ searchParams }: PageProps<"/panel">) {
   const { fecha, barbero } = await searchParams;
   const date = typeof fecha === "string" && isDateKey(fecha) ? fecha : todayKey();
   const filter = isAdmin && typeof barbero === "string" ? barbero : undefined;
-  const { barbers, appointments, blocks, pending, week, barberId } = await getAgenda(user, tenant, date, filter);
+  const [{ barbers, appointments, blocks, pending, week, barberId }, services] = await Promise.all([
+    getAgenda(user, tenant, date, filter),
+    activeServices(tenant.id),
+  ]);
   const showBarber = isAdmin && !barberId; // en la vista de todos se aclara de quién es cada turno
 
   const query = (params: { fecha?: string; barbero?: string | null }) => {
@@ -109,6 +141,8 @@ export default async function PanelPage({ searchParams }: PageProps<"/panel">) {
   const hours = hoursFor(tenant.weeklyHours, date);
   const times = hours ? gridTimes(hours.open, hours.close, tenant.slotDurationMin) : null;
   const blockable = isAdmin ? barbers.filter((b) => b.active) : barbers.filter((b) => b.id === user.barberId);
+  const loadable = blockable.filter((b) => b.active);
+  const canLoad = loadable.length > 0 && services.length > 0 && bookableDates(tenant).includes(date);
 
   return (
     <div className="space-y-6">
@@ -180,15 +214,7 @@ export default async function PanelPage({ searchParams }: PageProps<"/panel">) {
                   </p>
                 </div>
                 <div className="flex gap-2">
-                  <a
-                    href={clientWhatsapp(a)}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="btn-ghost px-3"
-                    aria-label={`WhatsApp a ${a.clientName}`}
-                  >
-                    <MessageCircle className="size-4" aria-hidden />
-                  </a>
+                  <WhatsappButton appt={a} className="btn-ghost px-3" />
                   <ActionButton
                     url={`/api/panel/turnos/${a.id}`}
                     body={{ action: "confirm" }}
@@ -247,6 +273,17 @@ export default async function PanelPage({ searchParams }: PageProps<"/panel">) {
         </div>
       </section>
 
+      {canLoad && (
+        <ShopAppointmentForm
+          key={`${date}|${barberId}`}
+          date={date}
+          services={services.map(({ id, name, price }) => ({ id, name, price }))}
+          barbers={loadable.map(({ id, name }) => ({ id, name }))}
+          initialBarberId={barberId ?? undefined}
+          rubro={tenant.rubro}
+        />
+      )}
+
       <section className="card space-y-4">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <h2 className="font-semibold first-letter:uppercase">{formatLongDate(zonedInstant(date, "12:00"))}</h2>
@@ -277,22 +314,16 @@ export default async function PanelPage({ searchParams }: PageProps<"/panel">) {
                         {showBarber && ` · con ${item.appt.barber.name}`}
                       </p>
                       <p className="text-xs text-muted">
-                        {STATUS_LABEL[item.appt.status]} · {item.appt.code} · +{item.appt.clientPhone}
+                        {STATUS_LABEL[item.appt.status]} · {item.appt.code}
+                        {item.appt.clientPhone && ` · +${item.appt.clientPhone}`}
+                        {item.appt.origin === "LOCAL" && " · Cargado por el local"}
                         {item.appt.attendance === "ASISTIO" && " · Vino"}
                         {item.appt.attendance === "NO_VINO" && " · No vino"}
                       </p>
                     </div>
                   </div>
                   <div className="flex flex-wrap gap-2">
-                    <a
-                      href={clientWhatsapp(item.appt)}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="btn-ghost px-3 py-2"
-                      aria-label={`WhatsApp a ${item.appt.clientName}`}
-                    >
-                      <MessageCircle className="size-4" aria-hidden />
-                    </a>
+                    <WhatsappButton appt={item.appt} className="btn-ghost px-3 py-2" />
                     {item.appt.status === "CONFIRMADO" && hasStarted(item.appt) ? (
                       <>
                         <ActionButton
@@ -316,7 +347,8 @@ export default async function PanelPage({ searchParams }: PageProps<"/panel">) {
                           No vino
                         </ActionButton>
                       </>
-                    ) : (
+                    ) : null}
+                    {canCancel(item.appt) && (
                       <ActionButton
                         url={`/api/panel/turnos/${item.appt.id}`}
                         body={{ action: "cancel" }}

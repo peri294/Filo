@@ -12,6 +12,8 @@ export type Ranking = { id: string; name: string; count: number; revenue: number
  * - Ingresos: precio de los turnos donde se marcó que el cliente asistió.
  * - Cancelaciones: no cuentan las reservas que vencieron sin confirmarse.
  * - Ausencias: sobre los turnos con asistencia marcada.
+ * - Clientes: en la web, cada cuenta es una persona. En los turnos que cargó el local, cada celular, sin repetir a quien
+ *   ya cuenta por la web; los que no tienen celular no suman personas y se informan aparte (`withoutPhone`).
  * - Cliente nuevo: su primer turno en esta barbería cae dentro del período.
  */
 export async function getMetrics(tenant: Tenant, from: string, to: string, barberId?: string) {
@@ -39,14 +41,38 @@ export async function getMetrics(tenant: Tenant, from: string, to: string, barbe
     (a) => a.status === "CONFIRMADO" && !a.attendance && a.startsAt.getTime() < Date.now(),
   );
 
-  // Clientes nuevos y recurrentes: se mira si tenían turnos anteriores en esta barbería.
-  const clientIds = [...new Set(kept.map((a) => a.clientId))];
+  // Celulares de cada persona del período, por su clave: la cuenta o, si la cargó el local, el celular.
+  const people = new Map<string, Set<string>>();
+  const webPhones = new Set<string>();
+  for (const a of kept) {
+    if (!a.clientId || !a.clientPhone) continue;
+    people.set(a.clientId, (people.get(a.clientId) ?? new Set()).add(a.clientPhone));
+    webPhones.add(a.clientPhone);
+  }
+  const accountIds = [...people.keys()];
+  const fromShop = kept.filter((a) => a.origin === "LOCAL");
+  for (const { clientPhone } of fromShop) {
+    if (clientPhone && !webPhones.has(clientPhone)) people.set(clientPhone, new Set([clientPhone]));
+  }
+
+  // Recurrente: ya tenía un turno en esta barbería antes del período. Entre cuentas no se compara el celular, que puede repetirse.
+  const phones = [...new Set([...people.values()].flatMap((p) => [...p]))];
   const earlier = await prisma.appointment.findMany({
-    where: { tenantId: tenant.id, clientId: { in: clientIds }, startsAt: { lt: start }, status: { not: "CANCELADO" } },
-    select: { clientId: true },
-    distinct: ["clientId"],
+    where: {
+      tenantId: tenant.id,
+      startsAt: { lt: start },
+      status: { not: "CANCELADO" },
+      OR: [{ clientId: { in: accountIds } }, { clientPhone: { in: phones } }],
+    },
+    select: { clientId: true, clientPhone: true },
+    distinct: ["clientId", "clientPhone"],
   });
-  const returning = new Set(earlier.map((e) => e.clientId));
+  const isReturning = ([key, own]: [string, Set<string>]) =>
+    earlier.some((e) => {
+      const samePhone = e.clientPhone !== null && own.has(e.clientPhone);
+      return e.clientId === key || (samePhone && (e.clientId === null || own.has(key)));
+    });
+  const returningClients = [...people].filter(isReturning).length;
 
   const rank = (key: (a: (typeof kept)[number]) => { id: string; name: string }) => {
     const map = new Map<string, Ranking>();
@@ -84,9 +110,10 @@ export async function getMetrics(tenant: Tenant, from: string, to: string, barbe
     noShowRate: marked ? noShow.length / marked : 0,
     revenue: attended.reduce((sum, a) => sum + a.price, 0),
     expectedRevenue: kept.filter((a) => a.attendance !== "NO_VINO").reduce((sum, a) => sum + a.price, 0),
-    clients: clientIds.length,
-    newClients: clientIds.filter((id) => !returning.has(id)).length,
-    returningClients: clientIds.filter((id) => returning.has(id)).length,
+    clients: people.size,
+    newClients: people.size - returningClients,
+    returningClients,
+    withoutPhone: fromShop.filter((a) => !a.clientPhone).length,
     services: rank((a) => ({ id: String(a.service.id), name: a.service.name })),
     barbers: barberId ? [] : rank((a) => ({ id: a.barber.id, name: a.barber.name })),
     byWeekday,

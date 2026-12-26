@@ -40,7 +40,7 @@ export default async function TurnoPage({ params, searchParams }: PageProps<"/[s
   const [appt, client] = await Promise.all([findAppointment(token), getCurrentClient()]);
   // El turno tiene que ser de esta barbería: un token válido con otro slug no muestra nada.
   if (!appt || appt.tenant.slug !== slug) notFound();
-  const isOwner = client?.id === appt.clientId;
+  const isOwner = client !== null && client.id === appt.clientId;
   const whatsapp = appt.tenant.whatsapp;
 
   const day = formatLongDate(appt.startsAt);
