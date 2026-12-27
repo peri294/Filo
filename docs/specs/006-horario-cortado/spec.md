@@ -1,6 +1,6 @@
 # 006 · Horario cortado
 
-- **Estado:** Borrador <!-- Borrador | Aprobada | Implementada | Descartada -->
+- **Estado:** Aprobada <!-- Borrador | Aprobada | Implementada | Descartada -->
 - **Fecha:** 2026-12-27
 - **Roles afectados:** Admin / Barbero / Cliente (y quien mira los horarios sin cuenta)
 
@@ -121,18 +121,22 @@ No contradice ningún artículo: **no necesita enmienda**.
 | --- | --- |
 | Configuración, día sin corte | Agregar corte |
 | Configuración, día con corte | Quitar corte |
+| Al agregar el corte | Propone de 13:00 a 16:00 si entra en el horario de ese día; si no, deja las horas vacías |
 | Página del local | Lunes a Viernes 09:00 a 13:00 y 16:00 a 20:00 |
 | Aviso, un turno | Datos guardados. Quedó 1 turno fuera del nuevo horario: lunes 4 de enero. Sigue en pie; si no podés atenderlo, cancelalo desde la agenda. |
 | Aviso, varios | Datos guardados. Quedaron 3 turnos fuera del nuevo horario: lunes 4 y martes 5 de enero. Siguen en pie; si no podés atenderlos, cancelalos desde la agenda. |
+| Aviso, más de cinco días | … lunes 4, martes 5, miércoles 6, jueves 7, viernes 8 de enero y 3 días más. … |
 | Error: franjas | Lunes: la segunda franja tiene que empezar después de que termina la primera |
 | Error: más de dos franjas | Lunes: se pueden cargar hasta dos franjas por día |
 | Error: bloqueo | El bloqueo tiene que empezar y terminar dentro del horario de atención (09:00 a 13:00 y 16:00 a 20:00) |
 
 ## Preguntas abiertas
 
-- [ ] **1.** Si un servicio largo no llega a terminar antes del corte, ¿se ofrece igual? **Recomendado: no**, como ya pasa
-      con el cierre. A cambio, un servicio de 5 horas no se podría reservar en un día de 9 a 13 y de 16 a 20 (CA-6, CA-7).
-- [ ] **2.** Si al cambiar el horario quedan turnos ya dados afuera, ¿se avisa al admin? **Recomendado: sí**, y los turnos
-      siguen en pie. Hoy el cambio se guarda sin decir nada (CA-16, CA-17).
-- [ ] **3.** ¿Alcanza con un corte por día? **Recomendado: sí.** Cubre el cierre del mediodía y deja la pantalla simple en
-      el celular. Un segundo corte ocasional se resuelve con un bloqueo (CA-4).
+Respondidas por el dueño el 2026-12-27, con las tres recomendaciones.
+
+- [x] **1.** Si un servicio largo no llega a terminar antes del corte, ¿se ofrece igual? **No**, como ya pasa con el
+      cierre. A cambio, un servicio de 5 horas no se puede reservar en un día de 9 a 13 y de 16 a 20 (CA-6, CA-7).
+- [x] **2.** Si al cambiar el horario quedan turnos ya dados afuera, ¿se avisa al admin? **Sí**, y los turnos siguen en
+      pie (CA-16, CA-17).
+- [x] **3.** ¿Alcanza con un corte por día? **Sí.** Cubre el cierre del mediodía y deja la pantalla simple en el celular.
+      Un segundo corte ocasional se resuelve con un bloqueo (CA-4).
