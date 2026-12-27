@@ -760,3 +760,105 @@ describe("contenido", () => {
     expect(toStaff.text).toMatch(/no lo respondas/i);
   });
 });
+
+describe("cuando algo falla a la mitad", () => {
+  type Envio = { to: string; key: string | undefined; signal: unknown };
+
+  /** Resend configurado; `responder` decide qué pasa con cada envío. */
+  function conResend(responder: (envio: Envio, intento: number) => Response) {
+    vi.stubEnv("RESEND_API_KEY", "re_test");
+    vi.stubEnv("EMAIL_FROM", "Filo <avisos@example.com>");
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const envios: Envio[] = [];
+    vi.stubGlobal("fetch", async (_url: string, init: RequestInit) => {
+      const envio = {
+        to: JSON.parse(String(init.body)).to,
+        key: (init.headers as Record<string, string>)["Idempotency-Key"],
+        signal: init.signal,
+      };
+      envios.push(envio);
+      return responder(envio, envios.length);
+    });
+    return envios;
+  }
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  const reservar = () =>
+    book(shop.tenant, { serviceId: shop.corte, barberId: shop.ana.id, date: VIERNES, time: "18:00" });
+  const usados = async () => (await prisma.rateLimit.findUnique({ where: { key: "otp:global" } }))?.count ?? 0;
+
+  it("[007-CA-15] un reintento lleva la misma clave, para que Resend no lo mande dos veces, y no espera para siempre", async () => {
+    const envios = conResend((_envio, intento) => new Response("", { status: intento === 1 ? 500 : 200 }));
+    const appt = await reservar();
+    await adminConfirm(adminOf(shop), appt.id);
+    await runScheduledNotifications();
+    expect(envios).toHaveLength(2);
+    expect(envios[0].key).toBeTruthy();
+    expect(envios[1].key).toBe(envios[0].key);
+    expect(envios[0].signal).toBeInstanceOf(AbortSignal);
+  });
+
+  it("[007-CA-15] si falla el email de un admin, el reintento no le repite el aviso al otro", async () => {
+    for (const email of ["uno@local.com", "dos@local.com"]) await makeStaff(shop, { role: "ADMIN", email });
+    const appt = await reservar();
+    await adminConfirm(adminOf(shop), appt.id);
+    const envios = conResend((_envio, intento) => new Response("", { status: intento === 2 ? 500 : 200 }));
+    const client = appt.clientId!;
+    await cancelByClient(client, appt.accessToken);
+    await runScheduledNotifications();
+
+    // Resend descarta un envío con una clave que ya usó: los que cuentan son los de clave distinta.
+    const claves = (to: string) => new Set(envios.filter((e) => e.to === to).map((e) => e.key));
+    expect(claves("uno@local.com").size).toBe(1);
+    expect(claves("dos@local.com").size).toBe(1);
+    expect(new Set(envios.map((e) => e.key)).size).toBe(2);
+    expect(envios.at(-1)!.to).not.toBe(envios[0].to);
+  });
+
+  it("[007-CA-12] si el tope corta entre dos admins, el que faltaba lo recibe después", async () => {
+    for (const email of ["uno@local.com", "dos@local.com"]) await makeStaff(shop, { role: "ADMIN", email });
+    const appt = await reservar();
+    await adminConfirm(adminOf(shop), appt.id);
+    await prisma.rateLimit.update({
+      where: { key: "otp:global" },
+      data: { count: 69, resetAt: new Date(Date.now() + 60 * 60_000) },
+    });
+    devOutbox.length = 0;
+    await cancelByClient(appt.clientId!, appt.accessToken);
+    expect(devOutbox).toHaveLength(1);
+    advance(61);
+    await runScheduledNotifications();
+    expect(new Set(devOutbox.map((e) => e.to))).toEqual(new Set(["uno@local.com", "dos@local.com"]));
+  });
+
+  it("[007-CA-18] un email que no salió no gasta el tope del día", async () => {
+    conResend(() => new Response("caído", { status: 500 }));
+    const appt = await reservar();
+    await adminConfirm(adminOf(shop), appt.id);
+    await runScheduledNotifications();
+    await runScheduledNotifications();
+    expect(await usados()).toBe(0);
+  });
+
+  it("[007-CA-3] si el cliente avisa justo cuando se está venciendo, no pierde el turno", async () => {
+    const appt = await reservar();
+    advance(CASH_HOLD_MIN + 1);
+    let liberar: Promise<void> | undefined;
+    await prisma.$transaction(async (tx) => {
+      // "Ya envié el mensaje" extiende el plazo, y mientras tanto otra persona consulta la agenda.
+      await tx.appointment.update({
+        where: { id: appt.id },
+        data: { clientNotifiedAt: new Date(), expiresAt: new Date(Date.now() + 60 * 60_000) },
+      });
+      liberar = releaseExpired();
+      await new Promise((r) => setTimeout(r, 300));
+    });
+    await liberar;
+    const despues = await prisma.appointment.findUniqueOrThrow({ where: { id: appt.id } });
+    expect(despues.status).toBe("PENDIENTE_WHATSAPP");
+    expect(await prisma.appointmentNotification.count()).toBe(0);
+  });
+});

@@ -4,7 +4,7 @@ import { BRAND_NAME } from "@/lib/brand";
 import { BookingError } from "@/lib/errors";
 import { canSendEmail, sendEmail } from "@/lib/email";
 import { normalizeEmail } from "@/lib/format";
-import { consume, purgeExpiredLimits } from "@/lib/rate-limit";
+import { consume, giveBack, purgeExpiredLimits } from "@/lib/rate-limit";
 
 /** Códigos de 6 dígitos por email para verificarlo y para recuperar la clave. */
 export type OtpPurpose = "SIGNUP" | "RESET_CLIENT" | "RESET_STAFF" | StaffEmailPurpose;
@@ -31,6 +31,9 @@ export function consumeEmailQuota(kind: "otp" | "notice") {
   const limit = kind === "otp" ? total : Math.max(0, total - RESERVED_FOR_CODES);
   return consume("otp:global", limit, DAY);
 }
+
+/** Devuelve el lugar de un aviso que al final no salió: si no, un proveedor caído agotaría el tope a reintentos. */
+export const giveBackEmailQuota = () => giveBack("otp:global");
 
 function hashCode(email: string, purpose: OtpPurpose, code: string) {
   return createHash("sha256").update(`${email}:${purpose}:${code}`).digest("hex");

@@ -3,7 +3,7 @@ import type { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/db";
 import { canSendEmail, sendEmail, type Email } from "@/lib/email";
 import { formatPrice } from "@/lib/format";
-import { consumeEmailQuota } from "@/lib/otp";
+import { consumeEmailQuota, giveBackEmailQuota } from "@/lib/otp";
 import { mayuscula, palabras } from "@/lib/rubros";
 import { addDaysToKey, dateKeyOf, formatLongDate, formatTime, minutesOf, zonedInstant } from "@/lib/time";
 
@@ -100,18 +100,17 @@ type LoadedAppointment = {
 };
 
 /** Destinatarios del aviso de cancelación al local: el profesional del turno, o los admins con email confirmado. */
-async function staffCancellationRecipients(appt: LoadedAppointment): Promise<string[]> {
+async function staffCancellationRecipients(appt: LoadedAppointment): Promise<{ id: string; email: string | null }[]> {
   const barberUser = await prisma.staffUser.findFirst({
     where: { tenantId: appt.tenantId, barberId: appt.barberId, active: true, email: { not: null } },
-    select: { email: true },
+    select: { id: true, email: true },
   });
-  if (barberUser?.email) return [barberUser.email];
+  if (barberUser) return [barberUser];
 
-  const admins = await prisma.staffUser.findMany({
+  return prisma.staffUser.findMany({
     where: { tenantId: appt.tenantId, role: "ADMIN", active: true, email: { not: null } },
-    select: { email: true },
+    select: { id: true, email: true },
   });
-  return admins.map((a) => a.email).filter((e): e is string => Boolean(e));
 }
 
 function buildClientEmail(
@@ -288,29 +287,39 @@ export async function deliverNotification(notificationId: string): Promise<boole
       return false;
     }
 
-    let emails: Email[];
+    // Cada destinatario lleva su propia clave: al reintentar, al que ya le llegó no le llega de nuevo.
+    let emails: { email: Email; key: string }[];
     if (kind === "CANCELADO_CLIENTE") {
       const recipients = await staffCancellationRecipients(appt);
       if (recipients.length === 0) {
         await discardNotification(notificationId);
         return false;
       }
-      emails = recipients.map((to) => buildStaffCancellationEmail(to, appt));
+      emails = recipients.map((r) => ({
+        email: buildStaffCancellationEmail(r.email!, appt),
+        key: `${notificationId}-${r.id}`,
+      }));
     } else {
-      emails = [buildClientEmail(kind, appt, now)];
+      emails = [{ email: buildClientEmail(kind, appt, now), key: notificationId }];
     }
 
-    let sentCount = 0;
-    for (const email of emails) {
+    let complete = true;
+    for (const { email, key } of emails) {
       if (!(await consumeEmailQuota("notice"))) {
-        if (sentCount === 0) {
-          await releaseClaim(notificationId);
-          return false;
-        }
+        complete = false;
         break;
       }
-      await sendEmail(email);
-      sentCount++;
+      try {
+        await sendEmail(email, key);
+      } catch (e) {
+        console.error("No se pudo mandar el aviso por email:", e instanceof Error ? e.message : e);
+        await giveBackEmailQuota();
+        complete = false;
+      }
+    }
+    if (!complete) {
+      await releaseClaim(notificationId);
+      return false;
     }
 
     await prisma.appointmentNotification.update({

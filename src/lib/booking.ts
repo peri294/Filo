@@ -70,18 +70,14 @@ async function releaseHolds(tx: Tx, where: Prisma.AppointmentWhereInput) {
 export async function releaseExpired() {
   const now = new Date();
   await prisma.$transaction(async (tx) => {
-    const expired = await tx.appointment.findMany({
+    // Una sola sentencia: leer primero y cancelar después le sacaría el turno a quien justo extendió el plazo.
+    const expired = await tx.appointment.updateManyAndReturn({
       where: { status: { in: PENDING_STATUSES }, expiresAt: { lt: now } },
+      data: { status: "CANCELADO", cancelReason: "EXPIRADO", cancelledAt: now },
       select: { id: true, origin: true, clientNotifiedAt: true, startsAt: true },
     });
     if (expired.length === 0) return;
-    const ids = expired.map((a) => a.id);
-    const { count } = await tx.appointment.updateMany({
-      where: { id: { in: ids }, status: { in: PENDING_STATUSES } },
-      data: { status: "CANCELADO", cancelReason: "EXPIRADO", cancelledAt: now },
-    });
-    if (count === 0) return;
-    await releaseHolds(tx, { id: { in: ids }, status: "CANCELADO" });
+    await releaseHolds(tx, { id: { in: expired.map((a) => a.id) } });
     const toNotify = expired.filter((a) => a.origin === "WEB" && a.clientNotifiedAt !== null && a.startsAt > now);
     if (toNotify.length > 0) {
       await tx.appointmentNotification.createMany({
