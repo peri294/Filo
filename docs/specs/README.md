@@ -11,6 +11,7 @@ Una carpeta por funcionalidad o cambio de comportamiento, numerada: `NNN-nombre-
 | 003 | [Códigos por email en lugar de SMS](003-codigos-por-email/spec.md) | Implementada |
 | 004 | [Turnos cargados por el local](004-turnos-a-mano/spec.md) | Implementada |
 | 005 | [Ver los horarios antes de pedir la cuenta](005-horarios-sin-cuenta/spec.md) | Implementada |
+| 006 | [Horario cortado](006-horario-cortado/spec.md) | Borrador |
 
 ## Próximas
 
