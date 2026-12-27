@@ -29,3 +29,4 @@ Una línea por sesión, la escriba el agente que sea. Es lo primero que lee la s
 | 2026-12-27 | Claude (Claude Code) | Spec en borrador, sin plan ni código. No necesita enmienda. El arreglo del desborde de los horarios en el celular ya está en `main`. | El dueño responde las tres preguntas y aprueba. |
 | 2026-12-27 | Claude (Claude Code) | El dueño aprobó la spec con las tres recomendaciones y pidió programarla, sin una revisión aparte del plan. Plan y tareas escritos. | T1. |
 | 2026-12-27 | Claude (Claude Code) | T1 a T6 con TDD (rojo: 26 de 27 tests; el otro controla que lo ya cargado siga igual). Sin migración. Recorrido en tamaño celular con un Postgres descartable, sin desbordes a 390 px. Spec cerrada. | El dueño mira las capturas y decide si se abre el PR y se publica. |
+| 2026-12-27 | Claude (Claude Code) | El dueño vio las capturas y aprobó abrir el PR y publicarlo. | Controlar el despliegue. Sigue la próxima mejora: avisos y recordatorios por email. |
