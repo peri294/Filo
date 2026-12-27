@@ -31,7 +31,7 @@ export function advance(minutes: number) {
 /** Borra todo en una sola consulta (la base puede estar lejos: cada ida y vuelta cuesta). */
 export async function resetDb() {
   await prisma.$executeRawUnsafe(
-    `TRUNCATE "SlotLock", "ClientHold", "Appointment", "BlockedSlot", "Session", "StaffUser", "Service",
+    `TRUNCATE "AppointmentNotification", "SlotLock", "ClientHold", "Appointment", "BlockedSlot", "Session", "StaffUser", "Service",
        "Barber", "Tenant", "Client", "OtpCode", "RateLimit" RESTART IDENTITY CASCADE`,
   );
 }

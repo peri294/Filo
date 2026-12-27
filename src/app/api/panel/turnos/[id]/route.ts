@@ -1,3 +1,4 @@
+import { after } from "next/server";
 import { z } from "zod";
 import { adminCancel, adminConfirm, adminReject, markAttendance } from "@/lib/booking";
 import { handleStaff } from "@/lib/http";
@@ -13,6 +14,6 @@ export async function POST(request: Request, ctx: RouteContext<"/api/panel/turno
     const input = schema.parse(await request.json());
     if (input.action === "attendance") return markAttendance(user, id, input.attendance);
     const actions = { confirm: adminConfirm, reject: adminReject, cancel: adminCancel };
-    await actions[input.action](user, id);
+    await actions[input.action](user, id, after);
   });
 }

@@ -5,8 +5,8 @@ import { useRouter } from "next/navigation";
 import { Loader2, MailCheck } from "lucide-react";
 import { CodeField, EmailField, FormError, PasswordField, post } from "@/components/auth-forms";
 
-/** El email con el que cada uno del personal recupera su clave: se carga con la clave actual y un código. */
-export function StaffEmail({ current }: { current: string | null }) {
+/** El email del personal (recuperar la clave y, en locales, avisos si un cliente cancela). */
+export function StaffEmail({ current, forLocal = true }: { current: string | null; forLocal?: boolean }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [sent, setSent] = useState(false);
@@ -46,8 +46,12 @@ export function StaffEmail({ current }: { current: string | null }) {
           <h2 className="font-semibold">Tu email</h2>
           <p className="break-words text-muted">
             {current
-              ? `Si olvidás tu contraseña, te mandamos un código a ${current}.`
-              : "Cargá tu email para poder recuperar tu contraseña."}
+              ? forLocal
+                ? `Usamos ${current} para recuperar tu contraseña y avisarte si un cliente cancela.`
+                : `Si olvidás tu contraseña, te mandamos un código a ${current}.`
+              : forLocal
+                ? "Cargá tu email para recuperar tu contraseña y enterarte cuando un cliente cancela."
+                : "Cargá tu email para poder recuperar tu contraseña."}
           </p>
         </div>
         {!open && (

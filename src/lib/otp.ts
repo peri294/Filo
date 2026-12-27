@@ -15,8 +15,22 @@ const CODE_TTL_MS = 10 * 60_000;
 export const MAX_CODE_ATTEMPTS = 5;
 const MINUTE = 60_000;
 const DAY = 24 * 60 * MINUTE;
-/** Tope de emails por día en todo el sistema. 100 es lo que incluye el plan gratis de Resend. */
-const DAILY_GLOBAL_CAP = Number(process.env.OTP_DAILY_CAP || 100);
+/** Tope de emails por día en todo el sistema (100 en el plan gratis de Resend). */
+const RESERVED_FOR_CODES = 30;
+
+function dailyGlobalCap() {
+  return Number(process.env.OTP_DAILY_CAP || 100);
+}
+
+/**
+ * Suma un email al tope diario compartido (`otp:global`).
+ * Los avisos frenan antes para reservar 30 emails por día a los códigos (spec 007, CA-18).
+ */
+export function consumeEmailQuota(kind: "otp" | "notice") {
+  const total = dailyGlobalCap();
+  const limit = kind === "otp" ? total : Math.max(0, total - RESERVED_FOR_CODES);
+  return consume("otp:global", limit, DAY);
+}
 
 function hashCode(email: string, purpose: OtpPurpose, code: string) {
   return createHash("sha256").update(`${email}:${purpose}:${code}`).digest("hex");
@@ -34,7 +48,7 @@ const TOO_MANY = new BookingError(429, "Pediste demasiados códigos. Esperá un 
 const UNAVAILABLE = new BookingError(503, "No podemos mandar códigos en este momento. Probá más tarde.");
 
 /** Suma un email al tope diario de todo el sistema. */
-const consumeDailyCap = () => consume("otp:global", DAILY_GLOBAL_CAP, DAY);
+const consumeDailyCap = () => consumeEmailQuota("otp");
 
 /** Guarda un código nuevo (invalida los anteriores del mismo tipo) y lo manda. */
 async function sendCode(email: string, purpose: OtpPurpose) {

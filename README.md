@@ -17,7 +17,7 @@ verificada por email, para reservar en cualquier barbería de la plataforma.
 - Reserva guiada: servicio → barbero (o "el primero disponible") → día → horario → confirmación.
 - Horarios a la vista sin cuenta: se pide recién al reservar, sin perder lo elegido.
 - Pago en efectivo: reserva provisoria de 15 minutos que se confirma por WhatsApp con el local.
-- Comprobante con link privado, "Mis turnos" y cancelación propia con más de 24 h de anticipación.
+- Comprobante con link privado, "Mis turnos", avisos y recordatorios por email, y cancelación propia con más de 24 h de anticipación.
 
 **Barberías (admin y barberos)**
 - Agenda diaria y semanal; el barbero ve solo la suya, el admin la de todo el local.
@@ -55,8 +55,10 @@ verificada por email, para reservar en cualquier barbería de la plataforma.
   base dentro de una transacción, sin depender de chequeos previos en la aplicación.
 - **Un turno activo por cliente y barbería**, garantizado con la tabla `ClientHold` (clave `(tenantId, clientId)`).
 - **"El primero disponible"** asigna al barbero libre con menos turnos ese día; si hay conflicto, reintenta con el siguiente.
-- **Vencimientos sin cron:** las reservas provisorias vencidas se liberan de forma perezosa (`releaseExpired()`) al
-  consultar disponibilidad o reservar, lo que simplifica el deploy serverless.
+- **Vencimientos y avisos:** las reservas provisorias vencidas se liberan al consultar (`releaseExpired()`), sin
+  depender de cron. Una tarea programada en Vercel (`/api/cron/avisos`, con `CRON_SECRET`) corre cada hora de 9 a 21
+  para mandar recordatorios, avisos de vencimiento y reintentos; si no corre un día, las reservas y la agenda siguen
+  funcionando igual.
 - **Lógica de negocio separada de la capa HTTP:** las rutas de `src/app/api` validan y delegan en `src/lib/*`
   (`booking`, `auth`, `otp`, `metrics`, `admin-config`, `superadmin`), que es lo que cubren los tests.
 
@@ -76,8 +78,8 @@ verificada por email, para reservar en cualquier barbería de la plataforma.
 
 ## Modelo de datos
 
-12 modelos Prisma: `Tenant`, `Barber`, `StaffUser`, `Client`, `Session`, `OtpCode`, `Service`, `Appointment`,
-`BlockedSlot`, `SlotLock`, `ClientHold`, `RateLimit`. Ver [`prisma/schema.prisma`](prisma/schema.prisma).
+13 modelos Prisma: `Tenant`, `Barber`, `StaffUser`, `Client`, `Session`, `OtpCode`, `Service`, `Appointment`,
+`AppointmentNotification`, `BlockedSlot`, `SlotLock`, `ClientHold`, `RateLimit`. Ver [`prisma/schema.prisma`](prisma/schema.prisma).
 
 ## Estructura
 
