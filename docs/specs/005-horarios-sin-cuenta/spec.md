@@ -1,6 +1,6 @@
 # 005 · Ver los horarios antes de pedir la cuenta
 
-- **Estado:** Borrador <!-- Borrador | Aprobada | Implementada | Descartada -->
+- **Estado:** Aprobada <!-- Borrador | Aprobada | Implementada | Descartada -->
 - **Fecha:** 2026-12-27
 - **Roles afectados:** Cliente (y quien todavía no tiene cuenta)
 
@@ -107,8 +107,10 @@ No contradice ningún artículo: **no necesita enmienda**.
 
 ## Preguntas abiertas
 
-- [ ] **1.** ¿Se guarda el horario mientras la persona crea la cuenta? **Recomendación: no.** Si se guardara, cualquiera
+Respondidas por el dueño el 2026-12-27, con las dos recomendaciones.
+
+- [x] **1.** ¿Se guarda el horario mientras la persona crea la cuenta? **No.** Si se guardara, cualquiera
       podría llenar la agenda de un local sin dejar ni un email. Como mucho, alguien pierde el horario y elige otro.
-- [ ] **2.** ¿Quien no tiene cuenta ve también los horarios ocupados, tachados? **Recomendación: sí**, como los ve hoy un
+- [x] **2.** ¿Quien no tiene cuenta ve también los horarios ocupados, tachados? **Sí**, como los ve hoy un
       cliente. Muestra que el local trabaja y se entiende por qué falta un horario. A cambio, cualquiera, también otro
       local, puede ver qué tan llena está la agenda.
