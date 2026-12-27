@@ -2,29 +2,61 @@
 
 import { CopyCheck } from "lucide-react";
 import { parseWeeklyHours, WEEK } from "@/lib/schedule";
+import { minutesOf } from "@/lib/time";
 
-export type DayRow = { open: boolean; from: string; to: string };
+type RangeRow = { from: string; to: string };
+/** `second` es la franja de después del corte. */
+export type DayRow = RangeRow & { open: boolean; second: RangeRow | null };
 export type WeekRows = Record<number, DayRow>;
 
 /** Filas editables a partir del JSON guardado (los días que no figuran, cerrados). */
 export function weekRowsFrom(weeklyHours: string | null, fallback = { open: "09:00", close: "20:00" }): WeekRows {
   const hours = weeklyHours ? parseWeeklyHours(weeklyHours) : {};
-  const first = Object.values(hours)[0] ?? fallback;
+  const example = Object.values(hours)[0] ?? [fallback];
   return Object.fromEntries(
     WEEK.map((d) => {
-      const h = hours[d.value];
-      return [d.value, { open: !!h, from: h?.open ?? first.open, to: h?.close ?? first.close }];
+      const [first, second] = hours[d.value] ?? example;
+      return [
+        d.value,
+        {
+          open: !!hours[d.value],
+          from: first.open,
+          to: first.close,
+          second: second ? { from: second.open, to: second.close } : null,
+        },
+      ];
     }),
   );
 }
 
-/** Lo que espera la API: solo los días abiertos, cada uno con su horario. */
+/** Lo que espera la API: solo los días abiertos, con una entrada por franja. */
 export function weekRowsPayload(rows: WeekRows) {
-  return WEEK.filter((d) => rows[d.value].open).map((d) => ({
-    weekday: d.value,
-    open: rows[d.value].from,
-    close: rows[d.value].to,
-  }));
+  return WEEK.filter((d) => rows[d.value].open).flatMap((d) => {
+    const { from, to, second } = rows[d.value];
+    return [{ from, to }, ...(second ? [second] : [])].map((r) => ({ weekday: d.value, open: r.from, close: r.to }));
+  });
+}
+
+const BREAK = { from: "13:00", to: "16:00" };
+
+/** Parte el día en dos. Propone el corte más común si entra en el horario y en la grilla; si no, deja las horas vacías. */
+export function addBreak(day: DayRow, unit: number): DayRow {
+  const fits =
+    minutesOf(day.from) < minutesOf(BREAK.from) &&
+    minutesOf(day.to) > minutesOf(BREAK.to) &&
+    [BREAK.from, BREAK.to].every((t) => minutesOf(t) % unit === 0);
+  return { ...day, to: fits ? BREAK.from : "", second: { from: fits ? BREAK.to : "", to: day.to } };
+}
+
+/** Vuelve a una sola franja, hasta el último cierre. */
+export function removeBreak(day: DayRow): DayRow {
+  return { ...day, to: day.second?.to ?? day.to, second: null };
+}
+
+/** Copia el horario de un día, con su corte, a los demás días abiertos. */
+export function copyToOpenDays(rows: WeekRows, day: number): WeekRows {
+  const { from, to, second } = rows[day];
+  return Object.fromEntries(Object.entries(rows).map(([k, d]) => [k, d.open ? { ...d, from, to, second } : d]));
 }
 
 /**
@@ -34,7 +66,48 @@ export function weekRowsPayload(rows: WeekRows) {
 const timeInput =
   "input min-w-32 flex-1 px-2 py-2 sm:min-w-0 sm:px-3 pointer-coarse:min-w-24 pointer-coarse:[&::-webkit-calendar-picker-indicator]:hidden";
 
-/** Una fila por día: abierto o cerrado, apertura y cierre, y copiar el horario a los demás días. */
+/** Desde y hasta de una franja. */
+function RangeInputs({
+  id,
+  label,
+  unit,
+  value,
+  onChange,
+}: {
+  id: string;
+  label: string;
+  unit: number;
+  value: RangeRow;
+  onChange: (patch: Partial<RangeRow>) => void;
+}) {
+  return (
+    <div className="flex min-w-0 flex-wrap items-center gap-2 sm:flex-nowrap">
+      <input
+        id={`${id}-from`}
+        type="time"
+        className={timeInput}
+        step={unit * 60}
+        value={value.from}
+        onChange={(e) => onChange({ from: e.target.value })}
+        aria-label={`${label}: desde`}
+        required
+      />
+      <span className="text-sm text-muted">a</span>
+      <input
+        id={`${id}-to`}
+        type="time"
+        className={timeInput}
+        step={unit * 60}
+        value={value.to}
+        onChange={(e) => onChange({ to: e.target.value })}
+        aria-label={`${label}: hasta`}
+        required
+      />
+    </div>
+  );
+}
+
+/** Una fila por día: abierto o cerrado, apertura y cierre, el corte si lo hay, y copiar el horario a los demás días. */
 export function WeekHoursFields({
   value,
   onChange,
@@ -49,12 +122,6 @@ export function WeekHoursFields({
   idPrefix: string;
 }) {
   const update = (day: number, patch: Partial<DayRow>) => onChange({ ...value, [day]: { ...value[day], ...patch } });
-  const copyToOpenDays = (day: number) => {
-    const { from, to } = value[day];
-    onChange(
-      Object.fromEntries(Object.entries(value).map(([k, d]) => [k, d.open ? { ...d, from, to } : d])) as WeekRows,
-    );
-  };
 
   return (
     <fieldset className="min-w-0 space-y-2">
@@ -78,33 +145,36 @@ export function WeekHoursFields({
             {day.open ? (
               <>
                 {/* En el celular las horas van en su propio renglón y el botón de copiar queda al lado del día. */}
-                <div className="order-last flex min-w-0 basis-full flex-wrap items-center gap-2 sm:order-none sm:flex-1 sm:flex-nowrap">
-                  <input
-                    id={`${idPrefix}-${d.value}-from`}
-                    type="time"
-                    className={timeInput}
-                    step={unit * 60}
-                    value={day.from}
-                    onChange={(e) => update(d.value, { from: e.target.value })}
-                    aria-label={`${d.label}: desde`}
-                    required
+                <div className="order-last min-w-0 basis-full space-y-2 sm:order-none sm:flex-1">
+                  <RangeInputs
+                    id={`${idPrefix}-${d.value}`}
+                    label={d.label}
+                    unit={unit}
+                    value={day}
+                    onChange={(patch) => update(d.value, patch)}
                   />
-                  <span className="text-sm text-muted">a</span>
-                  <input
-                    id={`${idPrefix}-${d.value}-to`}
-                    type="time"
-                    className={timeInput}
-                    step={unit * 60}
-                    value={day.to}
-                    onChange={(e) => update(d.value, { to: e.target.value })}
-                    aria-label={`${d.label}: hasta`}
-                    required
-                  />
+                  {day.second && (
+                    <RangeInputs
+                      id={`${idPrefix}-${d.value}-2`}
+                      label={`${d.label}, después del corte`}
+                      unit={unit}
+                      value={day.second}
+                      onChange={(patch) => update(d.value, { second: { ...day.second!, ...patch } })}
+                    />
+                  )}
+                  <button
+                    type="button"
+                    className="py-1 text-sm text-muted underline underline-offset-2 hover:text-ink"
+                    onClick={() => update(d.value, day.second ? removeBreak(day) : addBreak(day, unit))}
+                  >
+                    {day.second ? "Quitar corte" : "Agregar corte"}
+                    <span className="sr-only"> del {d.label.toLowerCase()}</span>
+                  </button>
                 </div>
                 <button
                   type="button"
                   className="btn-ghost ml-auto shrink-0 px-2.5 py-2 sm:ml-0"
-                  onClick={() => copyToOpenDays(d.value)}
+                  onClick={() => onChange(copyToOpenDays(value, d.value))}
                   title="Copiar este horario a los demás días marcados"
                   aria-label={`Copiar el horario del ${d.label.toLowerCase()} a los demás días marcados`}
                 >

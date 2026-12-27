@@ -24,7 +24,7 @@ panel abierta desde antes sigue funcionando.
 | Capa | Archivo | Cambio |
 | --- | --- | --- |
 | Lógica | `src/lib/schedule.ts` | Franjas por día, intersección y descripción |
-| Lógica | `src/lib/booking.ts` | Turnos por franja, bloqueos que cruzan el corte, `outsideHours` (turnos que quedan afuera) |
+| Lógica | `src/lib/booking.ts` | Turnos por franja, bloqueos que cruzan el corte, `appointmentsOutsideHours` (turnos que quedan afuera) |
 | Lógica | `src/lib/admin-config.ts` | Validación de las franjas; guardar el horario devuelve el aviso |
 | API | `src/app/api/panel/{configuracion,barberos/[id]}/route.ts` | Devuelven el aviso |
 | UI | `src/components/week-hours.tsx` | Agregar y quitar el corte, copiar las dos franjas |

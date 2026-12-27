@@ -3,8 +3,8 @@
 import { useId, useState } from "react";
 import { useRouter } from "next/navigation";
 import { KeyRound, Loader2, Pencil, Plus } from "lucide-react";
-import { ActionButton, request } from "@/components/admin-controls";
-import { FormMessage } from "@/components/admin-config-forms";
+import { ActionButton, request, send } from "@/components/admin-controls";
+import { FormMessage, SavedNotice } from "@/components/admin-config-forms";
 import { WeekHoursFields, weekRowsFrom, weekRowsPayload, type WeekRows } from "@/components/week-hours";
 import { mayuscula, palabras } from "@/lib/rubros";
 import { describeWeek } from "@/lib/schedule";
@@ -211,6 +211,7 @@ function BarberItem({
 }) {
   const router = useRouter();
   const [mode, setMode] = useState<"view" | "edit" | "access">("view");
+  const [notice, setNotice] = useState<string | null>(null);
 
   if (mode === "edit") {
     return (
@@ -226,12 +227,13 @@ function BarberItem({
           }}
           onCancel={() => setMode("view")}
           onSubmit={async (d) => {
-            const err = await request(`/api/panel/barberos/${barber.id}`, "PATCH", payload(d));
-            if (!err) {
+            const res = await send(`/api/panel/barberos/${barber.id}`, "PATCH", payload(d));
+            if (!res.error) {
+              setNotice(res.notice);
               setMode("view");
               router.refresh();
             }
-            return err;
+            return res.error;
           }}
         />
       </li>
@@ -257,6 +259,7 @@ function BarberItem({
           {barber.appointmentCount} turnos
         </p>
       </div>
+      {notice && <SavedNotice notice={notice} />}
       {mode === "access" ? (
         <AccessForm barber={barber} rubro={rubro} onDone={() => setMode("view")} />
       ) : (

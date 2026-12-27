@@ -1,30 +1,38 @@
 import { z } from "zod";
 import { prisma, type Tenant } from "@/lib/db";
 import { setStaffPassword } from "@/lib/auth";
-import { LOCK_UNIT_MIN, type StaffScope } from "@/lib/booking";
+import { appointmentsOutsideHours, LOCK_UNIT_MIN, type StaffScope } from "@/lib/booking";
 import { BookingError } from "@/lib/errors";
 import { normalizePhone } from "@/lib/format";
 import { hashPassword, passwordProblem } from "@/lib/passwords";
 import { mayuscula, type Palabras, palabras, RUBROS } from "@/lib/rubros";
 import { serializeWeeklyHours, WEEK, type WeeklyHours } from "@/lib/schedule";
-import { isTimeKey, minutesOf } from "@/lib/time";
+import { dateKeyOf, formatLongDate, isTimeKey, minutesOf } from "@/lib/time";
 
 // ---------- Horarios ----------
 
+/** Una franja de un día. Un día con corte va dos veces, primero la de la mañana. */
 export const dayHoursSchema = z.object({
   weekday: z.number().int().min(0).max(6),
   open: z.string().refine(isTimeKey, "Horario de apertura inválido (HH:mm)"),
   close: z.string().refine(isTimeKey, "Horario de cierre inválido (HH:mm)"),
 });
 
+const MAX_RANGES_PER_DAY = 2;
+// Deja pasar algunas franjas de más para que el error diga qué día está mal (toWeeklyHours).
+const MAX_RANGES = 7 * MAX_RANGES_PER_DAY * 2;
+
 const dayLabel = (weekday: number) => WEEK.find((d) => d.value === weekday)!.label;
 
-/** Valida los días abiertos (cada uno con su horario) contra la grilla y los pasa al formato guardado. */
+/** Valida las franjas de los días abiertos contra la grilla y los pasa al formato guardado. */
 function toWeeklyHours(days: z.infer<typeof dayHoursSchema>[], unit: number): WeeklyHours {
   const hours: WeeklyHours = {};
   for (const day of days) {
     const label = dayLabel(day.weekday);
-    if (hours[day.weekday]) throw new BookingError(400, `${label} figura dos veces`);
+    const ranges = (hours[day.weekday] ??= []);
+    if (ranges.length === MAX_RANGES_PER_DAY) {
+      throw new BookingError(400, `${label}: se pueden cargar hasta dos franjas por día`);
+    }
     const open = minutesOf(day.open);
     const close = minutesOf(day.close);
     if (close <= open) throw new BookingError(400, `${label}: el cierre tiene que ser posterior a la apertura`);
@@ -34,9 +42,33 @@ function toWeeklyHours(days: z.infer<typeof dayHoursSchema>[], unit: number): We
         `${label}: la apertura y el cierre tienen que coincidir con la unidad de agenda de ${unit} minutos`,
       );
     }
-    hours[day.weekday] = { open: day.open, close: day.close };
+    const previous = ranges.at(-1);
+    if (previous && open <= minutesOf(previous.close)) {
+      throw new BookingError(400, `${label}: la segunda franja tiene que empezar después de que termina la primera`);
+    }
+    ranges.push({ open: day.open, close: day.close });
   }
   return hours;
+}
+
+const MAX_NOTICE_DAYS = 5;
+
+/** Aviso para el admin si el cambio de horario dejó turnos afuera, o null. Los turnos siguen en pie. */
+function outsideNotice(appointments: { startsAt: Date }[]) {
+  const count = appointments.length;
+  if (count === 0) return null;
+  const days = [...new Map(appointments.map((a) => [dateKeyOf(a.startsAt), formatLongDate(a.startsAt)])).values()];
+  const shown = days.slice(0, MAX_NOTICE_DAYS);
+  // El mes se dice una sola vez por cada tanda de días seguidos del mismo mes: "lunes 4 y martes 5 de enero".
+  const month = (day?: string) => day?.split(" de ")[1];
+  const names = shown.map((day, i) => (month(day) === month(shown[i + 1]) ? day.split(" de ")[0] : day));
+  const rest = days.length - shown.length;
+  if (rest > 0) names.push(`${rest} ${rest === 1 ? "día" : "días"} más`);
+  const last = names.pop();
+  const list = names.length > 0 ? `${names.join(", ")} y ${last}` : last;
+  return count === 1
+    ? `Quedó 1 turno fuera del nuevo horario: ${list}. Sigue en pie; si no podés atenderlo, cancelalo desde la agenda.`
+    : `Quedaron ${count} turnos fuera del nuevo horario: ${list}. Siguen en pie; si no podés atenderlos, cancelalos desde la agenda.`;
 }
 
 // ---------- Datos del local ----------
@@ -48,8 +80,8 @@ export const settingsSchema = z.object({
   rubro: rubroSchema,
   address: z.string().trim().max(160, "La dirección es muy larga"),
   whatsapp: z.string().trim().min(1, "Ingresá el WhatsApp del local"),
-  // Solo los días abiertos, cada uno con su horario.
-  weeklyHours: z.array(dayHoursSchema).min(1, "Elegí al menos un día de atención").max(7),
+  // Solo los días abiertos, con una o dos franjas cada uno.
+  weeklyHours: z.array(dayHoursSchema).min(1, "Elegí al menos un día de atención").max(MAX_RANGES),
   slotDurationMin: z
     .number({ error: "La unidad de agenda tiene que ser un número" })
     .int("La unidad de agenda tiene que ser un número entero")
@@ -69,6 +101,7 @@ export const settingsSchema = z.object({
 
 export type SettingsInput = z.infer<typeof settingsSchema>;
 
+/** Guarda los datos del local. `notice` avisa si quedaron turnos fuera del horario nuevo. */
 export async function updateSettings(tenant: Tenant, input: SettingsInput) {
   const whatsapp = normalizePhone(input.whatsapp);
   if (!whatsapp) throw new BookingError(400, "Ingresá un WhatsApp válido con código de área (ej: 11 2345 6789)");
@@ -96,7 +129,7 @@ export async function updateSettings(tenant: Tenant, input: SettingsInput) {
     }
   }
 
-  await prisma.tenant.update({
+  const updated = await prisma.tenant.update({
     where: { id: tenant.id },
     data: {
       name: input.name,
@@ -109,6 +142,8 @@ export async function updateSettings(tenant: Tenant, input: SettingsInput) {
       minNoticeMin: input.minNoticeMin,
     },
   });
+  if (updated.weeklyHours === tenant.weeklyHours) return { notice: null };
+  return { notice: outsideNotice(await appointmentsOutsideHours(updated, { tenant })) };
 }
 
 // ---------- Servicios ----------
@@ -218,7 +253,7 @@ export const barberSchema = (p: Palabras) =>
   z.object({
     name: z.string().trim().min(1, `Ingresá el nombre del ${p.profesional}`).max(60, "El nombre es muy largo"),
     // null = trabaja todo el horario del local.
-    weeklyHours: z.array(dayHoursSchema).max(7).nullable(),
+    weeklyHours: z.array(dayHoursSchema).max(MAX_RANGES).nullable(),
     sortOrder: z.number().int().min(0).max(999),
     active: z.boolean().optional(),
     // Usuario para que el barbero entre al panel (opcional).
@@ -292,6 +327,7 @@ export async function createBarber(tenant: Tenant, admin: { id: string; barberId
   });
 }
 
+/** Guarda los cambios de un barbero. `notice` avisa si quedaron turnos fuera de su horario nuevo. */
 export async function updateBarber(tenant: Tenant, id: string, input: z.infer<ReturnType<typeof barberPatchSchema>>) {
   const barber = await findBarber(tenant, id);
   const data = {
@@ -308,6 +344,8 @@ export async function updateBarber(tenant: Tenant, id: string, input: z.infer<Re
       if (!input.active) await tx.session.deleteMany({ where: { staffUserId: barber.user.id } });
     }
   });
+  if (data.weeklyHours === undefined || data.weeklyHours === barber.weeklyHours) return { notice: null };
+  return { notice: outsideNotice(await appointmentsOutsideHours(tenant, { tenant, barber })) };
 }
 
 /** Crea el usuario de un barbero que no tenía, o le asigna una clave nueva (plan B si no puede recuperarla). */

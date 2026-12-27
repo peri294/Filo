@@ -117,7 +117,7 @@ dejar `npm run check` en verde o explicar por qué no.
 - `src/lib/superadmin.ts`: alta y suspensión de barberías.
 - `src/lib/rubros.ts`: rubros y sus palabras (`palabras(tenant.rubro)`). Ningún texto en pantalla nombra "barbería" o
   "barbero" escrito fijo: lo controla `tests/rubros.test.ts`. Las páginas de la plataforma dicen "local" y "profesional".
-- `src/lib/schedule.ts`: horario por día (JSON `weeklyHours`); `src/lib/time.ts`: hora de Argentina; `src/lib/format.ts`: celulares y precios.
+- `src/lib/schedule.ts`: horario por día, con una o dos franjas (JSON `weeklyHours`); `src/lib/time.ts`: hora de Argentina; `src/lib/format.ts`: celulares y precios.
 - `src/lib/http.ts`: `handle`, `handleSameSite`, `handleStaff(request, roles, fn)`, `handleClient`, `clientIp`.
 
 ## Constitución (reglas que no hay que romper)

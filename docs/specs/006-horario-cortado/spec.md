@@ -1,6 +1,6 @@
 # 006 · Horario cortado
 
-- **Estado:** Aprobada <!-- Borrador | Aprobada | Implementada | Descartada -->
+- **Estado:** Implementada <!-- Borrador | Aprobada | Implementada | Descartada -->
 - **Fecha:** 2026-12-27
 - **Roles afectados:** Admin / Barbero / Cliente (y quien mira los horarios sin cuenta)
 
