@@ -1,6 +1,6 @@
 # Constitución del proyecto
 
-- **Versión:** 3.1.0
+- **Versión:** 4.0.0
 - **Vigente desde:** 2026-10-17
 - **Aprueba enmiendas:** solo el dueño del proyecto.
 
@@ -64,7 +64,7 @@ prueba con el siguiente.
 
 **3.5** **Pago en efectivo:** el turno queda `PENDIENTE_WHATSAPP` por 15 minutos; "Ya envié el mensaje" lo extiende
 hasta 12 h, sin pasar el inicio del turno. La confirmación va al WhatsApp del local. Los vencidos se liberan con
-`releaseExpired()`, sin cron.
+`releaseExpired()` cada vez que alguien consulta, sin depender de la tarea programada (6.3).
 *Por qué:* el local no pierde horarios por reservas que nadie va a confirmar, y el cliente que sí avisó no pierde el
 turno mientras el barbero no contesta.
 
@@ -80,6 +80,10 @@ hora del servidor.
 cuentan para el turno activo por cliente (3.2), la espera del pago en efectivo (3.5) ni el tope de reservas por IP
 (8.1), que son para reservas de la web. La protección contra reservas dobles vale igual.
 *Por qué:* esos límites frenan abusos de desconocidos; acá el local ya habló con la persona y decide sobre su agenda.
+
+**3.10** **Avisos por email:** solo sobre un turno propio, nunca publicidad. Un aviso que falla no frena ni deshace el
+cambio del turno.
+*Por qué:* el email ayuda, pero la agenda es la que manda; y un email de más hace que se ignoren los importantes.
 
 ## 4. Seguridad y anti-abuso
 
@@ -137,8 +141,9 @@ decide reglas de negocio.
 **6.2** `src/lib/tenant.ts` es el **único lugar** que resuelve qué barbería es. Subdominios o dominios propios se
 traducen a slug ahí (vía `proxy.ts`).
 
-**6.3** Pensado para **serverless en Vercel**: sin procesos ni cron permanentes. Lo que vence se libera cuando
-alguien consulta (por ejemplo, `releaseExpired()`).
+**6.3** Pensado para **serverless en Vercel**: sin procesos permanentes. Lo que vence se libera cuando alguien consulta
+(por ejemplo, `releaseExpired()`). Se permite una tarea programada solo para mandar avisos: si un día no corre, las
+reservas y la agenda siguen funcionando bien.
 
 **6.4** **Dependencias:** las versiones nuevas y los paquetes con scripts de instalación (`allowScripts`) los
 aprueba una persona, revisando el paquete. Nada se agrega "por las dudas".
@@ -200,3 +205,4 @@ parche (1.0.1) si solo se aclara una redacción. Cada cambio se anota abajo.
 | 2.1.0 | 2026-12-23 | 1.1: además de barberías, peluquerías y centros de estética. 1.3 (nuevo): vocabulario; el código y la base conservan los nombres actuales. 5.4: no se guardan datos de salud. Spec 002. Aprobado por el dueño. |
 | 3.0.0 | 2026-12-24 | 4.2 y 4.5: los códigos y la recuperación de la clave van por email en lugar de SMS. 4.1: el límite de ingresos es por IP y por cuenta. 5.4: proveedor de email en lugar del de SMS. Spec 003. Aprobado por el dueño. |
 | 3.1.0 | 2026-12-26 | 3.9 (nuevo): el local puede cargar turnos a personas sin cuenta, fuera de los límites de las reservas de la web. Spec 004. Aprobado por el dueño. |
+| 4.0.0 | 2026-12-27 | 3.5, 3.10 (nuevo) y 6.3: se permite una tarea programada solo para avisos por email, sobre turnos propios y sin frenar los cambios. Spec 007. Aprobado por el dueño. |

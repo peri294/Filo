@@ -1,6 +1,6 @@
 # 007 · Avisos y recordatorios por email
 
-- **Estado:** Borrador <!-- Borrador | Aprobada | Implementada | Descartada -->
+- **Estado:** Aprobada <!-- Borrador | Aprobada | Implementada | Descartada -->
 - **Fecha:** 2026-12-27
 - **Roles afectados:** Cliente / Admin / Barbero
 
@@ -164,10 +164,10 @@ Los emails son de texto, sin imágenes. Ejemplo con una barbería:
 
 ## Preguntas abiertas
 
-- [ ] **1.** ¿Cuándo sale el recordatorio? **Recomendado: unas 28 horas antes**, para que quede tiempo de cancelar desde la
-      web (3.6) y de ofrecer el horario a otro. A cambio, para un turno de la mañana llega dos noches antes. La otra opción
-      es la tarde anterior: más fresco, pero ya no se puede cancelar desde la web.
-- [ ] **2.** ¿Se le avisa al local cuando un cliente cancela? **Recomendado: sí**, al profesional del turno, al email que
-      cargó en el panel. Hasta ahora ese email servía solo para recuperar la clave.
-- [ ] **3.** ¿Se suma un email a los turnos cargados a mano? **Recomendado: no.** Es un dato más para pedir por teléfono,
-      nadie lo verifica, y si está mal escrito le llega a un desconocido. Para ellos sigue el botón de WhatsApp.
+- [x] **1.** ¿Cuándo sale el recordatorio? **Unas 28 horas antes** (recomendado; dueño, 2026-12-27), para que quede
+      tiempo de cancelar desde la web (3.6) y de ofrecer el horario a otro. Si cae entre las 21 y las 9, sale a las 21
+      anteriores.
+- [x] **2.** ¿Se le avisa al local cuando un cliente cancela? **Sí** (recomendado; dueño, 2026-12-27), al profesional
+      del turno (o a los admins con email confirmado si el profesional no tiene).
+- [x] **3.** ¿Se suma un email a los turnos cargados a mano? **No** (recomendado; dueño, 2026-12-27). Para ellos sigue
+      el botón de WhatsApp.
