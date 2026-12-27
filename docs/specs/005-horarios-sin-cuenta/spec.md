@@ -1,6 +1,6 @@
 # 005 · Ver los horarios antes de pedir la cuenta
 
-- **Estado:** Aprobada <!-- Borrador | Aprobada | Implementada | Descartada -->
+- **Estado:** Implementada <!-- Borrador | Aprobada | Implementada | Descartada -->
 - **Fecha:** 2026-12-27
 - **Roles afectados:** Cliente (y quien todavía no tiene cuenta)
 

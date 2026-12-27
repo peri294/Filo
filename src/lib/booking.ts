@@ -5,6 +5,7 @@ import { BookingError } from "@/lib/errors";
 import { normalizePhone, whatsappLink } from "@/lib/format";
 import { mayuscula, palabras } from "@/lib/rubros";
 import { parseWeeklyHours, type DayHours } from "@/lib/schedule";
+import type { Selection } from "@/lib/selection";
 import { notTakingBookings } from "@/lib/tenant";
 import {
   addDaysToKey,
@@ -180,6 +181,48 @@ export async function getAvailability(tenant: Tenant, dateKey: string, serviceId
   }
   const slots = [...merged].sort(([a], [b]) => a.localeCompare(b)).map(([time, available]) => ({ time, available }));
   return { dateKey, open: slots.length > 0, slots };
+}
+
+/** Lo que se puede elegir al reservar en un local. */
+export async function bookingOptions(tenant: Tenant) {
+  const [services, barbers] = await Promise.all([activeServices(tenant.id), activeBarbers(tenant.id)]);
+  return { services, barbers, dates: bookableDates(tenant) };
+}
+
+/**
+ * Revisa lo elegido que viene en la dirección (ver `reservePath`) contra lo que el local ofrece ahora. Lo que ya no se
+ * puede elegir se descarta junto con el horario. `lost` dice qué avisar: se ocupó el horario o cambió otra cosa.
+ * Lo de otro local se trata como inexistente (constitución 3.1).
+ */
+export async function restoreSelection(
+  tenant: Tenant,
+  params: Record<string, unknown>,
+  options?: Awaited<ReturnType<typeof bookingOptions>>,
+) {
+  const { services, barbers, dates } = options ?? (await bookingOptions(tenant));
+  const { servicio, profesional = ANY_BARBER, dia, hora } = params;
+
+  const serviceId = services.find((s) => String(s.id) === servicio)?.id ?? null;
+  const barberId = barbers.find((b) => b.id === profesional)?.id ?? ANY_BARBER;
+  const date = dates.find((d) => d === dia) ?? null;
+  const selection: Selection = { serviceId, barberId, date, time: null };
+
+  const changed =
+    (servicio !== undefined && !serviceId) ||
+    barberId !== profesional ||
+    (dia !== undefined && !date) ||
+    (hora !== undefined && !(typeof hora === "string" && isTimeKey(hora)));
+  let lost: "horario" | "opcion" | null = changed ? "opcion" : null;
+
+  let slots: SlotOption[] | null = null;
+  if (serviceId && date) {
+    slots = (await getAvailability(tenant, date, serviceId, barberId)).slots;
+    if (!changed && typeof hora === "string") {
+      if (slots.some((s) => s.time === hora && s.available)) selection.time = hora;
+      else lost = "horario";
+    }
+  }
+  return { selection, slots, lost };
 }
 
 function generateCode() {

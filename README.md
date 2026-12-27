@@ -15,6 +15,7 @@ verificada por email, para reservar en cualquier barbería de la plataforma.
 **Clientes**
 - Registro e inicio de sesión con email verificado (código de un solo uso); el celular queda como contacto.
 - Reserva guiada: servicio → barbero (o "el primero disponible") → día → horario → confirmación.
+- Horarios a la vista sin cuenta: se pide recién al reservar, sin perder lo elegido.
 - Pago en efectivo: reserva provisoria de 15 minutos que se confirma por WhatsApp con el local.
 - Comprobante con link privado, "Mis turnos" y cancelación propia con más de 24 h de anticipación.
 
