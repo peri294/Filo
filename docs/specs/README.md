@@ -10,6 +10,7 @@ Una carpeta por funcionalidad o cambio de comportamiento, numerada: `NNN-nombre-
 | 002 | [Rubros: barbería, peluquería y estética](002-rubros/spec.md) | Implementada |
 | 003 | [Códigos por email en lugar de SMS](003-codigos-por-email/spec.md) | Implementada |
 | 004 | [Turnos cargados por el local](004-turnos-a-mano/spec.md) | Implementada |
+| 005 | [Ver los horarios antes de pedir la cuenta](005-horarios-sin-cuenta/spec.md) | Implementada |
 
 ## Próximas
 

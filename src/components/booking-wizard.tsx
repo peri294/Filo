@@ -1,9 +1,10 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Banknote, Check, CreditCard, Loader2, Pencil, RotateCcw, Shuffle } from "lucide-react";
+import { Banknote, Check, CreditCard, Loader2, LogIn, Pencil, RotateCcw, Shuffle, UserPlus } from "lucide-react";
 import { formatPrice } from "@/lib/format";
+import { accountPath, reservePath, type Selection } from "@/lib/selection";
 
 type Service = { id: number; name: string; price: number; durationMin: number };
 type DateOption = { key: string; label: string; longLabel: string };
@@ -103,28 +104,41 @@ export function BookingWizard({
   services,
   barbers,
   dates,
-  initialServiceId,
+  initial,
+  initialSlots,
+  lost,
+  lostTime,
   client,
 }: {
   slug: string;
   services: Service[];
   barbers: Barber[];
   dates: DateOption[];
-  initialServiceId: number | null;
-  client: { name: string; phone: string };
+  /** Lo que ya venía elegido y sigue disponible (al volver de crear la cuenta o ingresar, o desde un servicio). */
+  initial: Selection;
+  initialSlots: Slot[] | null;
+  /** Lo que venía elegido y ya no está: el horario u otra cosa. */
+  lost: "horario" | "opcion" | null;
+  lostTime: string | null;
+  /** null si no ingresó: puede elegir todo y la cuenta se le pide en el último paso. */
+  client: { name: string; phone: string } | null;
 }) {
   const router = useRouter();
-  const [serviceId, setServiceId] = useState<number | null>(initialServiceId);
+  const [serviceId, setServiceId] = useState(initial.serviceId);
   // Si el servicio vino elegido desde el inicio, lo mostramos resumido con opción de cambiarlo.
-  const [showServiceList, setShowServiceList] = useState(initialServiceId === null);
-  const [barberId, setBarberId] = useState(ANY);
-  const [date, setDate] = useState<string | null>(null);
-  const [slots, setSlots] = useState<Slot[] | null>(null);
+  const [showServiceList, setShowServiceList] = useState(initial.serviceId === null);
+  const [barberId, setBarberId] = useState(initial.barberId);
+  const [date, setDate] = useState(initial.date);
+  const [slots, setSlots] = useState(initialSlots);
   const [slotsLoading, setSlotsLoading] = useState(false);
   const [slotsError, setSlotsError] = useState(false);
-  const [time, setTime] = useState<string | null>(null);
+  const [time, setTime] = useState(initial.time);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  /** Por qué hay que elegir otro horario. */
+  const [slotNotice, setSlotNotice] = useState(
+    lostTime && `El horario de las ${lostTime} ya no está disponible. Elegí otro.`,
+  );
   const requestId = useRef(0);
   const firstServiceRef = useRef<HTMLButtonElement>(null);
 
@@ -138,8 +152,22 @@ export function BookingWizard({
       .filter((id) => showBarbers || id !== "paso-barbero")
       .indexOf(step) + 1;
 
+  // Al volver con el turno elegido, se retoma donde quedó.
+  const resumeAt = initial.time ? "paso-confirmar" : lostTime ? "paso-horario" : null;
+  useEffect(() => {
+    if (resumeAt) scrollToStep(resumeAt);
+  }, [resumeAt]);
+
+  const selection: Selection = { serviceId, barberId, date, time };
+
+  /** Deja lo elegido en la dirección de esta página, para que también esté si vuelve atrás desde la cuenta. */
+  function rememberSelection() {
+    window.history.replaceState(window.history.state, "", reservePath(slug, selection));
+  }
+
   async function loadSlots(nextServiceId: number | null, nextDate: string | null, nextBarber = barberId) {
     setTime(null);
+    setSlotNotice(null);
     setSlots(null);
     setSlotsError(false);
     if (!nextServiceId || !nextDate) return;
@@ -179,6 +207,8 @@ export function BookingWizard({
 
   function chooseTime(t: string) {
     setTime(t);
+    setSlotNotice(null);
+    setError(null);
     scrollToStep("paso-confirmar");
   }
 
@@ -201,18 +231,24 @@ export function BookingWizard({
         barberId,
         paymentMethod: "EFECTIVO",
       });
+      // El turno ya está hecho: si vuelve atrás, no lo encuentra elegido de nuevo.
+      window.history.replaceState(window.history.state, "", `/${slug}/reservar`);
       router.push(`/${slug}/turno/${token}?nueva=1`);
       // No liberamos el botón: queda "Reservando…" hasta que carga el comprobante.
     } catch (err) {
       const e = err as Error & { status?: number };
-      setError(e.status ? e.message : "No pudimos conectarnos. Revisá tu conexión y probá de nuevo.");
       if (e.status === 401) {
-        router.push(`/cuenta/ingresar?volver=${encodeURIComponent(`/${slug}/reservar`)}`);
+        // Se venció la sesión.
+        rememberSelection();
+        window.location.assign(accountPath("ingresar", slug, selection));
         return;
       }
       if (e.status === 409) {
         loadSlots(serviceId, date);
+        setSlotNotice(e.message); // va al lado de los horarios, que es adonde se lleva la pantalla
         scrollToStep("paso-horario");
+      } else {
+        setError(e.status ? e.message : "No pudimos conectarnos. Revisá tu conexión y probá de nuevo.");
       }
       setSubmitting(false);
     }
@@ -223,6 +259,11 @@ export function BookingWizard({
 
   return (
     <form onSubmit={submit} noValidate className="space-y-4">
+      {lost === "opcion" && (
+        <p role="status" className="rounded-xl border border-warn/40 bg-warn/10 p-3 text-sm text-warn">
+          Algo de lo que elegiste ya no está disponible. Revisalo y seguí.
+        </p>
+      )}
       <Step id="paso-servicio" n={stepN("paso-servicio")} title="Elegí el servicio" done={!!service}>
         {!showServiceList && service ? (
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-brass bg-brass/10 p-3">
@@ -337,6 +378,11 @@ export function BookingWizard({
       </Step>
 
       <Step id="paso-horario" n={stepN("paso-horario")} title="Elegí el horario" done={!!time}>
+        <div aria-live="assertive" className="empty:hidden">
+          {slotNotice && (
+            <p className="rounded-xl border border-warn/40 bg-warn/10 p-3 text-sm text-warn">{slotNotice}</p>
+          )}
+        </div>
         <div aria-live="polite" className="text-sm text-muted empty:hidden">
           {!serviceId || !date ? (
             <p>Primero elegí {!serviceId ? "el servicio" : "el día"}.</p>
@@ -390,6 +436,11 @@ export function BookingWizard({
       </Step>
 
       <Step id="paso-confirmar" n={stepN("paso-confirmar")} title="Revisá y confirmá" done={false}>
+        {client && initial.time && time === initial.time && (
+          <p role="status" className="rounded-xl border border-ok/40 bg-ok/10 p-3 text-sm text-ok">
+            Ya casi está. Revisá los datos y confirmá tu turno.
+          </p>
+        )}
         <dl className="text-sm">
           <SummaryRow
             label="Servicio"
@@ -410,8 +461,8 @@ export function BookingWizard({
             missing={time ? undefined : "Elegir horario"}
             onFix={() => scrollToStep("paso-horario")}
           />
-          <SummaryRow label="A nombre de" value={client.name} />
-          <SummaryRow label="Celular" value={client.phone} />
+          {client && <SummaryRow label="A nombre de" value={client.name} />}
+          {client && <SummaryRow label="Celular" value={client.phone} />}
           <SummaryRow label="Total" value={service ? formatPrice(service.price) : "—"} />
         </dl>
 
@@ -446,15 +497,41 @@ export function BookingWizard({
             Para reservar te falta elegir {missing.join(", ").replace(/, ([^,]*)$/, " y $1")}.
           </p>
         )}
-        <button
-          type="submit"
-          className="btn-primary w-full"
-          disabled={missing.length > 0 || submitting}
-          aria-describedby={missing.length > 0 ? "falta" : undefined}
-        >
-          {submitting && <Loader2 className="size-4 animate-spin" aria-hidden />}
-          {submitting ? "Reservando…" : "Confirmar reserva"}
-        </button>
+        {client ? (
+          <button
+            type="submit"
+            className="btn-primary w-full"
+            disabled={missing.length > 0 || submitting}
+            aria-describedby={missing.length > 0 ? "falta" : undefined}
+          >
+            {submitting && <Loader2 className="size-4 animate-spin" aria-hidden />}
+            {submitting ? "Reservando…" : "Confirmar reserva"}
+          </button>
+        ) : (
+          missing.length === 0 && (
+            <div className="space-y-3">
+              <p className="text-sm text-muted">
+                Para reservar necesitás una cuenta. Lo que elegiste no se pierde, pero el horario queda reservado recién
+                cuando confirmás.
+              </p>
+              {/* Carga completa y no <Link>: al volver no queda en memoria la página de cuando no había ingresado. */}
+              <a
+                href={accountPath("registro", slug, selection)}
+                onClick={rememberSelection}
+                className="btn-primary w-full"
+              >
+                <UserPlus className="size-4" aria-hidden /> Crear cuenta y seguir
+              </a>
+              <a
+                href={accountPath("ingresar", slug, selection)}
+                onClick={rememberSelection}
+                className="btn-ghost w-full"
+              >
+                <LogIn className="size-4" aria-hidden /> Ya tengo cuenta
+              </a>
+            </div>
+          )
+        )}
       </Step>
     </form>
   );
