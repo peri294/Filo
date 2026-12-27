@@ -4,11 +4,12 @@ import { isUniqueViolation, prisma, type Tenant } from "@/lib/db";
 import { BookingError } from "@/lib/errors";
 import { normalizePhone, whatsappLink } from "@/lib/format";
 import { mayuscula, palabras } from "@/lib/rubros";
-import { parseWeeklyHours, type DayHours } from "@/lib/schedule";
+import { commonHours, describeDay, type DayHours, hoursFor, parseWeeklyHours } from "@/lib/schedule";
 import type { Selection } from "@/lib/selection";
 import { notTakingBookings } from "@/lib/tenant";
 import {
   addDaysToKey,
+  dateKeyOf,
   formatLongDate,
   formatTime,
   isDateKey,
@@ -77,17 +78,49 @@ function durationMsFor(durationMin: number, tenant: Tenant) {
   return Math.max(1, Math.ceil(durationMin / tenant.slotDurationMin)) * tenant.slotDurationMin * MINUTE;
 }
 
-/** Horario de un barbero en una fecha: su horario propio recortado al del local. */
-export function barberHours(tenant: Tenant, barber: Pick<Barber, "weeklyHours">, dateKey: string): DayHours | null {
-  const weekday = weekdayOf(dateKey);
-  const local = parseWeeklyHours(tenant.weeklyHours)[weekday];
-  if (!local) return null;
-  if (!barber.weeklyHours) return local;
-  const own = parseWeeklyHours(barber.weeklyHours)[weekday];
-  if (!own) return null;
-  const open = minutesOf(own.open) > minutesOf(local.open) ? own.open : local.open;
-  const close = minutesOf(own.close) < minutesOf(local.close) ? own.close : local.close;
-  return minutesOf(close) > minutesOf(open) ? { open, close } : null;
+type WithHours = Pick<Tenant, "weeklyHours">;
+
+/** Franjas de un barbero en una fecha: su horario propio recortado al del local. Sin franjas, no trabaja. */
+export function barberHours(tenant: WithHours, barber: Pick<Barber, "weeklyHours">, dateKey: string): DayHours {
+  const local = hoursFor(tenant.weeklyHours, dateKey);
+  return barber.weeklyHours ? commonHours(local, hoursFor(barber.weeklyHours, dateKey)) : local;
+}
+
+/**
+ * Turnos que quedaron fuera del horario después de cambiarlo (constitución 3.1: solo de ese local). Mira a los
+ * barberos a los que el cambio les modificó algún día, y sus turnos activos que todavía no empezaron.
+ */
+export async function appointmentsOutsideHours(
+  tenant: WithHours & { id: string },
+  before: { tenant: WithHours; barber?: Pick<Barber, "id" | "weeklyHours"> },
+) {
+  await releaseExpired();
+  const appointments = await prisma.appointment.findMany({
+    where: {
+      tenantId: tenant.id,
+      barberId: before.barber?.id,
+      status: { in: ACTIVE_STATUSES },
+      startsAt: { gt: new Date() },
+    },
+    select: { startsAt: true, endsAt: true, barber: { select: { id: true, weeklyHours: true } } },
+    orderBy: { startsAt: "asc" },
+  });
+  // Una fecha por día de la semana alcanza para comparar los horarios.
+  const week = Array.from({ length: 7 }, (_, i) => addDaysToKey(todayKey(), i));
+  const changed = new Map<string, boolean>();
+  return appointments.filter(({ barber, startsAt, endsAt }) => {
+    if (!changed.has(barber.id)) {
+      const old = before.barber ?? barber;
+      const same = (day: string) =>
+        describeDay(barberHours(before.tenant, old, day)) === describeDay(barberHours(tenant, barber, day));
+      changed.set(barber.id, !week.every(same));
+    }
+    if (!changed.get(barber.id)) return false;
+    const day = dateKeyOf(startsAt);
+    return !barberHours(tenant, barber, day).some(
+      (r) => zonedInstant(day, r.open) <= startsAt && endsAt <= zonedInstant(day, r.close),
+    );
+  });
 }
 
 /** Días que se pueden reservar (el local abre), desde hoy hasta el límite configurado. */
@@ -132,18 +165,19 @@ async function slotsByBarber(tenant: Tenant, dateKey: string, durationMs: number
 
   const result = new Map<string, Map<string, boolean>>();
   for (const barber of barbers) {
-    const hours = barberHours(tenant, barber, dateKey);
     const slots = new Map<string, boolean>();
     result.set(barber.id, slots);
-    if (!hours) continue;
-    const open = zonedInstant(dateKey, hours.open);
-    const close = zonedInstant(dateKey, hours.close);
-    for (const start of unitStarts(open, close, tenant.slotDurationMin)) {
-      const end = new Date(start.getTime() + durationMs);
-      if (end > close) break;
-      if (start < earliest) continue;
-      const free = unitStarts(start, end, LOCK_UNIT_MIN).every((u) => !taken.has(`${barber.id}|${u.getTime()}`));
-      slots.set(formatTime(start), free);
+    // Franja por franja: un turno entra completo antes del corte (o del cierre) o no se ofrece.
+    for (const range of barberHours(tenant, barber, dateKey)) {
+      const open = zonedInstant(dateKey, range.open);
+      const close = zonedInstant(dateKey, range.close);
+      for (const start of unitStarts(open, close, tenant.slotDurationMin)) {
+        const end = new Date(start.getTime() + durationMs);
+        if (end > close) break;
+        if (start < earliest) continue;
+        const free = unitStarts(start, end, LOCK_UNIT_MIN).every((u) => !taken.has(`${barber.id}|${u.getTime()}`));
+        slots.set(formatTime(start), free);
+      }
     }
   }
   return result;
@@ -651,24 +685,26 @@ export async function createBlock(staff: StaffScope, tenant: Tenant, input: Bloc
     if (barbers.length === 0) throw new BookingError(404, `${mayuscula(p.profesional)} no encontrado`);
   }
 
-  const local = parseWeeklyHours(tenant.weeklyHours)[weekdayOf(date)];
-  if (!local) throw new BookingError(400, "Ese día el local está cerrado");
+  const local = hoursFor(tenant.weeklyHours, date);
+  if (local.length === 0) throw new BookingError(400, "Ese día el local está cerrado");
   const hours = input.barberId === ANY_BARBER ? local : barberHours(tenant, barbers[0], date);
-  if (!hours) throw new BookingError(400, `Ese día el ${p.profesional} no trabaja`);
+  if (hours.length === 0) throw new BookingError(400, `Ese día el ${p.profesional} no trabaja`);
 
-  const unit = tenant.slotDurationMin;
-  const phase = minutesOf(hours.open) % unit;
-  if (minutesOf(from) % unit !== phase || minutesOf(to) % unit !== phase) {
-    throw new BookingError(400, `Los horarios tienen que coincidir con la grilla de ${unit} minutos`);
-  }
   const startsAt = zonedInstant(date, from);
   const endsAt = zonedInstant(date, to);
   if (endsAt <= startsAt) throw new BookingError(400, "La hora de fin tiene que ser posterior a la de inicio");
-  if (minutesOf(from) < minutesOf(hours.open) || minutesOf(to) > minutesOf(hours.close)) {
+  // Puede cruzar el corte, pero no empezar ni terminar en él.
+  const first = hours.find((r) => minutesOf(from) >= minutesOf(r.open) && minutesOf(from) < minutesOf(r.close));
+  const last = hours.find((r) => minutesOf(to) > minutesOf(r.open) && minutesOf(to) <= minutesOf(r.close));
+  if (!first || !last) {
     throw new BookingError(
       400,
-      `El bloqueo tiene que estar dentro del horario de atención (${hours.open} a ${hours.close})`,
+      `El bloqueo tiene que empezar y terminar dentro del horario de atención (${describeDay(hours)})`,
     );
+  }
+  const unit = tenant.slotDurationMin;
+  if ((minutesOf(from) - minutesOf(first.open)) % unit !== 0 || (minutesOf(to) - minutesOf(last.open)) % unit !== 0) {
+    throw new BookingError(400, `Los horarios tienen que coincidir con la grilla de ${unit} minutos`);
   }
 
   await releaseExpired();

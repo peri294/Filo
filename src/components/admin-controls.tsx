@@ -5,15 +5,20 @@ import { useRouter } from "next/navigation";
 import { Loader2 } from "lucide-react";
 import { mayuscula, palabras } from "@/lib/rubros";
 
-/** Llama a la API del panel. Devuelve el mensaje de error, o null si salió bien. */
-export async function request(url: string, method = "POST", body?: unknown) {
+/** Llama a la API del panel. Devuelve el mensaje de error (o null si salió bien) y el aviso, si lo hay. */
+export async function send(url: string, method = "POST", body?: unknown) {
   const res = await fetch(url, {
     method,
     headers: body ? { "Content-Type": "application/json" } : undefined,
     body: body ? JSON.stringify(body) : undefined,
   });
-  if (!res.ok) return ((await res.json().catch(() => ({}))).error as string) ?? "Ocurrió un error";
-  return null;
+  const data: { error?: string; notice?: string | null } = await res.json().catch(() => ({}));
+  return { error: res.ok ? null : (data.error ?? "Ocurrió un error"), notice: data.notice ?? null };
+}
+
+/** Como `send`, para lo que no devuelve avisos: el mensaje de error, o null si salió bien. */
+export async function request(url: string, method = "POST", body?: unknown) {
+  return (await send(url, method, body)).error;
 }
 
 /** Botón que llama a la API y refresca la página. Con confirmText pide un segundo clic. */
@@ -82,15 +87,15 @@ export function BlockForm({
   rubro,
 }: {
   date: string;
-  times: string[];
+  times: { starts: string[]; ends: string[] };
   barbers: { id: string; name: string }[];
   allowAll: boolean;
   rubro: string;
 }) {
   const router = useRouter();
   const [barberId, setBarberId] = useState(allowAll ? "any" : (barbers[0]?.id ?? ""));
-  const [from, setFrom] = useState(times[0]);
-  const [to, setTo] = useState(times[times.length - 1]);
+  const [from, setFrom] = useState(times.starts[0]);
+  const [to, setTo] = useState(times.ends[times.ends.length - 1]);
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -134,7 +139,7 @@ export function BlockForm({
             Desde
           </label>
           <select id="from" className="input" value={from} onChange={(e) => setFrom(e.target.value)}>
-            {times.slice(0, -1).map((t) => (
+            {times.starts.map((t) => (
               <option key={t}>{t}</option>
             ))}
           </select>
@@ -144,7 +149,7 @@ export function BlockForm({
             Hasta
           </label>
           <select id="to" className="input" value={to} onChange={(e) => setTo(e.target.value)}>
-            {times.slice(1).map((t) => (
+            {times.ends.map((t) => (
               <option key={t}>{t}</option>
             ))}
           </select>

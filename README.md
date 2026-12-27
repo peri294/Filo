@@ -23,7 +23,7 @@ verificada por email, para reservar en cualquier barbería de la plataforma.
 - Agenda diaria y semanal; el barbero ve solo la suya, el admin la de todo el local.
 - Cargar turnos a mano para quien llama, escribe o pasa por el local, sin que tenga cuenta.
 - Confirmar o rechazar turnos, marcar asistencia ("Vino" / "No vino") y bloquear horarios.
-- Configuración del local: horario por día de la semana, servicios, precios, duración, anticipación mínima.
+- Configuración del local: horario por día de la semana (con corte al mediodía si hace falta), servicios, precios, duración, anticipación mínima.
 - Alta de barberos con horario propio (recortado automáticamente al horario del local).
 - Métricas: turnos, ingresos, ausencias, cancelaciones, clientes nuevos y recurrentes, ranking por barbero.
 

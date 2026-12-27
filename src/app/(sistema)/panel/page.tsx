@@ -13,7 +13,7 @@ import {
 } from "@/lib/booking";
 import { cancelReasonLabel, formatPrice, STATUS_LABEL } from "@/lib/format";
 import { mayuscula, palabras } from "@/lib/rubros";
-import { hoursFor } from "@/lib/schedule";
+import { gridTimes, hoursFor } from "@/lib/schedule";
 import {
   addDaysToKey,
   dateKeyOf,
@@ -21,7 +21,6 @@ import {
   formatShortDay,
   formatTime,
   isDateKey,
-  minutesOf,
   todayKey,
   zonedInstant,
 } from "@/lib/time";
@@ -40,14 +39,6 @@ const STATUS_DOT: Record<string, string> = {
   PENDIENTE_PAGO: "bg-warn",
   CANCELADO: "bg-bad",
 };
-
-function gridTimes(opening: string, closing: string, unit: number) {
-  const out: string[] = [];
-  for (let m = minutesOf(opening); m <= minutesOf(closing); m += unit) {
-    out.push(`${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`);
-  }
-  return out;
-}
 
 type WhatsappButtonProps = { appt: Parameters<typeof clientWhatsapp>[0]; className: string };
 
@@ -139,7 +130,7 @@ export default async function PanelPage({ searchParams }: PageProps<"/panel">) {
   const income = active.reduce((sum, a) => sum + a.price, 0);
 
   const hours = hoursFor(tenant.weeklyHours, date);
-  const times = hours ? gridTimes(hours.open, hours.close, tenant.slotDurationMin) : null;
+  const times = gridTimes(hours, tenant.slotDurationMin);
   const blockable = isAdmin ? barbers.filter((b) => b.active) : barbers.filter((b) => b.id === user.barberId);
   const loadable = blockable.filter((b) => b.active);
   const canLoad = loadable.length > 0 && services.length > 0 && bookableDates(tenant).includes(date);
@@ -401,7 +392,7 @@ export default async function PanelPage({ searchParams }: PageProps<"/panel">) {
         )}
       </section>
 
-      {!times ? (
+      {times.starts.length === 0 ? (
         <p className="card text-sm text-muted">Ese día el local está cerrado: no hay horarios para bloquear.</p>
       ) : blockable.length > 0 ? (
         <BlockForm

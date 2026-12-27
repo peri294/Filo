@@ -6,7 +6,7 @@ export async function PATCH(request: Request, ctx: RouteContext<"/api/panel/barb
   const { id } = await ctx.params;
   return handleStaff(request, ["ADMIN"], async (user) => {
     const tenant = staffTenant(user);
-    await updateBarber(tenant, id, barberPatchSchema(palabras(tenant.rubro)).parse(await request.json()));
+    return updateBarber(tenant, id, barberPatchSchema(palabras(tenant.rubro)).parse(await request.json()));
   });
 }
 

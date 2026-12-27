@@ -3,10 +3,19 @@
 import { useId, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Loader2, Pencil, Plus } from "lucide-react";
-import { ActionButton, request } from "@/components/admin-controls";
+import { ActionButton, request, send } from "@/components/admin-controls";
 import { RubroSelect } from "@/components/rubro-select";
 import { WeekHoursFields, weekRowsFrom, weekRowsPayload } from "@/components/week-hours";
 import { formatPrice } from "@/lib/format";
+
+/** Se guardó, pero quedaron turnos fuera del horario nuevo. */
+export function SavedNotice({ notice }: { notice: string }) {
+  return (
+    <p role="status" className="rounded-xl border border-warn/40 bg-warn/10 p-3 text-sm text-warn">
+      Datos guardados. {notice}
+    </p>
+  );
+}
 
 export function FormMessage({ error, ok }: { error: string | null; ok?: string | null }) {
   if (error) {
@@ -52,6 +61,7 @@ export function SettingsForm({ settings }: { settings: SettingsValues }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [ok, setOk] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
 
   const set = (key: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement>) =>
     setForm((f) => ({ ...f, [key]: e.target.value }));
@@ -61,7 +71,8 @@ export function SettingsForm({ settings }: { settings: SettingsValues }) {
     setBusy(true);
     setError(null);
     setOk(null);
-    const err = await request("/api/panel/configuracion", "PUT", {
+    setNotice(null);
+    const res = await send("/api/panel/configuracion", "PUT", {
       ...form,
       weeklyHours: weekRowsPayload(days),
       slotDurationMin: Number(form.slotDurationMin),
@@ -69,10 +80,11 @@ export function SettingsForm({ settings }: { settings: SettingsValues }) {
       minNoticeMin: Number(form.minNoticeMin),
     });
     setBusy(false);
-    if (err) {
-      setError(err);
+    if (res.error) {
+      setError(res.error);
     } else {
-      setOk("Datos guardados");
+      if (res.notice) setNotice(res.notice);
+      else setOk("Datos guardados");
       router.refresh();
     }
   }
@@ -192,6 +204,7 @@ export function SettingsForm({ settings }: { settings: SettingsValues }) {
       </p>
 
       <FormMessage error={error} ok={ok} />
+      {notice && <SavedNotice notice={notice} />}
       <button type="submit" className="btn-primary w-full sm:w-auto" disabled={busy}>
         {busy && <Loader2 className="size-4 animate-spin" aria-hidden />}
         Guardar datos
