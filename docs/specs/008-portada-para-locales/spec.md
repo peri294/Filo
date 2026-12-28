@@ -1,6 +1,6 @@
 # 008 · Portada para locales
 
-- **Estado:** Borrador <!-- Borrador | Aprobada | Implementada | Descartada -->
+- **Estado:** Implementada <!-- Borrador | Aprobada | Implementada | Descartada -->
 - **Fecha:** 2026-12-28
 - **Roles afectados:** Dueño de un local que todavía no usa Filo / Cliente / Admin / Barbero
 
@@ -128,10 +128,10 @@ No contradice ninguna: no necesita enmienda.
 
 ## Preguntas abiertas
 
-- [ ] **1.** ¿Cómo se muestra el ejemplo? **Recomendado: tres pantallas de muestra dentro de la portada**, con datos
-      inventados. Un local de prueba navegable convence más, pero hay que mantenerlo, limpiarlo y evitar que alguien
+- [x] **1.** ¿Cómo se muestra el ejemplo? **Tres pantallas de muestra dentro de la portada** (recomendado; dueño,
+      2026-12-28), con datos inventados. Un local de prueba navegable convence más, pero hay que mantenerlo, limpiarlo y evitar que alguien
       reserve ahí creyendo que es real. Se puede sumar después.
-- [ ] **2.** ¿Por dónde te contactan? **Recomendado: WhatsApp**, con un número que el dueño acepte hacer público (puede ser
+- [x] **2.** ¿Por dónde te contactan? **WhatsApp** (recomendado; dueño, 2026-12-28), con un número que el dueño acepte hacer público (puede ser
       una línea aparte). El número se carga en Vercel, no se escribe acá.
-- [ ] **3.** ¿Se muestra el precio? **Recomendado: no por ahora**, y se conversa por WhatsApp. Cuando haya uno definido se
+- [x] **3.** ¿Se muestra el precio? **No por ahora** (recomendado; dueño, 2026-12-28), y se conversa por WhatsApp. Cuando haya uno definido se
       suma con un cambio chico.

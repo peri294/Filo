@@ -13,7 +13,7 @@ Una carpeta por funcionalidad o cambio de comportamiento, numerada: `NNN-nombre-
 | 005 | [Ver los horarios antes de pedir la cuenta](005-horarios-sin-cuenta/spec.md) | Implementada |
 | 006 | [Horario cortado](006-horario-cortado/spec.md) | Implementada |
 | 007 | [Avisos y recordatorios por email](007-avisos-por-email/spec.md) | Implementada |
-| 008 | [Portada para locales](008-portada-para-locales/spec.md) | Borrador |
+| 008 | [Portada para locales](008-portada-para-locales/spec.md) | Implementada |
 
 ## Próximas
 
