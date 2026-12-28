@@ -139,6 +139,7 @@ aislamiento entre barberías y barberos, login, límites de intentos y flujos de
 - Integración de Mercado Pago (Checkout Pro y reembolsos totales).
 - Dominio verificado en Resend, con `RESEND_API_KEY` y `EMAIL_FROM` en Vercel (sin eso, en producción los clientes no se
   pueden registrar).
+- WhatsApp de contacto de la portada: `CONTACT_WHATSAPP` en Vercel (sin eso, la portada sale sin botón de contacto).
 - Revisión legal de los textos de términos y privacidad (hoy son borradores).
 
 ## Licencia
