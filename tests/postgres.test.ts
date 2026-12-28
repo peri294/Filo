@@ -9,6 +9,7 @@ describe("base de datos", () => {
     expect(tablas.sort()).toEqual(
       [
         "Appointment",
+        "AppointmentNotification",
         "Barber",
         "BlockedSlot",
         "Client",

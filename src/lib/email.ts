@@ -7,6 +7,8 @@ export type Email = { to: string; subject: string; text: string };
 
 export const devOutbox: Email[] = [];
 
+const TIMEOUT_MS = 10_000;
+
 function resendConfig() {
   const { RESEND_API_KEY: key, EMAIL_FROM: from } = process.env;
   return key && from ? { key, from } : null;
@@ -17,7 +19,8 @@ export function canSendEmail() {
   return resendConfig() !== null || process.env.NODE_ENV !== "production";
 }
 
-export async function sendEmail(email: Email) {
+/** `idempotencyKey`: si se repite un envío con la misma clave, Resend no manda otro email (durante 24 horas). */
+export async function sendEmail(email: Email, idempotencyKey?: string) {
   const resend = resendConfig();
   if (!resend) {
     if (process.env.NODE_ENV === "production") {
@@ -30,7 +33,12 @@ export async function sendEmail(email: Email) {
 
   const res = await fetch("https://api.resend.com/emails", {
     method: "POST",
-    headers: { Authorization: `Bearer ${resend.key}`, "Content-Type": "application/json" },
+    headers: {
+      Authorization: `Bearer ${resend.key}`,
+      "Content-Type": "application/json",
+      ...(idempotencyKey && { "Idempotency-Key": idempotencyKey }),
+    },
+    signal: AbortSignal.timeout(TIMEOUT_MS),
     body: JSON.stringify({ from: resend.from, ...email }),
   });
   if (!res.ok) throw new Error(`Resend respondió ${res.status}`);

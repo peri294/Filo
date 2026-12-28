@@ -36,7 +36,7 @@ export function textosConRubroFijo(...rutas: string[]): string[] {
         const interno = !ts.isJsxText(nodo) && esNombreInterno(texto);
         if (/barber|peluquer|est[eé]tica/i.test(texto) && !interno && !nombraLosTres(texto)) {
           const linea = fuente.getLineAndCharacterOfPosition(nodo.getStart()).line + 1;
-          encontrados.push(`${archivo}:${linea}: ${texto}`);
+          encontrados.push(`${archivo.replace(/\\/g, "/")}:${linea}: ${texto}`);
         }
       }
       ts.forEachChild(nodo, revisar);

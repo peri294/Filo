@@ -30,7 +30,7 @@ export default async function SuperadminPage() {
         <LogoutButton endpoint="/api/panel/salir" redirectTo="/panel" />
       </div>
 
-      <StaffEmail current={user.email} />
+      <StaffEmail current={user.email} forLocal={false} />
 
       <CreateTenantForm />
 

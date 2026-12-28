@@ -1,5 +1,13 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "buildCommand": "npm run vercel-build",
-  "regions": ["gru1"]
+  "regions": ["gru1"],
+  "schedules": {
+    "avisos": {
+      "schedule": "0 9-21 * * *",
+      "timezone": "America/Argentina/Buenos_Aires",
+      "path": "/api/cron/avisos",
+      "requestMethod": "GET"
+    }
+  }
 }

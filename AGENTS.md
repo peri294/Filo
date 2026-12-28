@@ -99,7 +99,8 @@ dejar `npm run check` en verde o explicar por qué no.
 - **Barbería** (`Tenant`): páginas públicas en `src/app/[slug]/` (inicio, `reservar`, `turno/[token]`).
 - **Personal** (`StaffUser`, rol `SUPERADMIN` | `ADMIN` | `BARBER`): `/panel` (agenda, `configuracion` solo admin,
   `metricas`, `recuperar`) y `/superadmin`. El admin puede ser también barbero (`barberId`).
-  Entran con celular y clave; el email, que cada uno carga en el panel, sirve solo para recuperar la clave.
+  Entran con celular y clave; el email, que cada uno carga en el panel, sirve para recuperar la clave y para
+  enterarse cuando un cliente cancela.
 - Páginas de la plataforma en `src/app/(sistema)/`; API en `src/app/api/{[slug],cuenta,panel,superadmin}`.
 
 ## Dónde está cada cosa
@@ -112,7 +113,11 @@ dejar `npm run check` en verde o explicar por qué no.
 - `src/lib/selection.ts`: lo elegido en la reserva viaja en la dirección mientras la persona crea la cuenta o ingresa;
   al volver lo revisa `restoreSelection` (en `booking.ts`).
 - `src/lib/auth.ts`: sesiones (tabla `Session`, cookies separadas STAFF/CLIENT), login, registro, recuperación, `requireStaff`.
-- `src/lib/otp.ts` + `src/lib/email.ts`: códigos por email (Resend) con límites contra el abuso.
+- `src/lib/otp.ts` + `src/lib/email.ts`: códigos por email (Resend) con límites contra el abuso y tope diario compartido
+  (`otp:global`: 100 en total, reservando 30 para códigos).
+- `src/lib/notifications.ts`: avisos y recordatorios por email sobre turnos propios (tabla `AppointmentNotification`,
+  ventana de 28 h sin madrugadas, idempotencia atómica) y tarea programada `/api/cron/avisos` (`CRON_SECRET`, Vercel
+  Schedules en `vercel.json`).
 - `src/lib/admin-config.ts`: configuración del local, servicios y barberos. `src/lib/metrics.ts`: métricas.
 - `src/lib/superadmin.ts`: alta y suspensión de barberías.
 - `src/lib/rubros.ts`: rubros y sus palabras (`palabras(tenant.rubro)`). Ningún texto en pantalla nombra "barbería" o

@@ -3,6 +3,13 @@ import { Prisma, type Barber } from "@/generated/prisma/client";
 import { isUniqueViolation, prisma, type Tenant } from "@/lib/db";
 import { BookingError } from "@/lib/errors";
 import { normalizePhone, whatsappLink } from "@/lib/format";
+import {
+  deliverNotification,
+  discardPendingNotifications,
+  enqueueNotification,
+  reminderAt,
+  type NotificationKind,
+} from "@/lib/notifications";
 import { mayuscula, palabras } from "@/lib/rubros";
 import { commonHours, describeDay, type DayHours, hoursFor, parseWeeklyHours } from "@/lib/schedule";
 import type { Selection } from "@/lib/selection";
@@ -41,6 +48,13 @@ const MINUTE = 60_000;
 export type StaffScope = { role: string; tenantId: string | null; barberId: string | null };
 
 type Tx = Prisma.TransactionClient;
+type Defer = (task: () => Promise<void>) => unknown;
+const runNow: Defer = (task) => task();
+
+function deliverDeferred(defer: Defer, notifId: string | null) {
+  if (!notifId) return;
+  return defer(() => deliverNotification(notifId).then(() => {}));
+}
 
 /** Libera los horarios y el "un turno activo por cliente" de turnos cancelados. */
 async function releaseHolds(tx: Tx, where: Prisma.AppointmentWhereInput) {
@@ -50,16 +64,27 @@ async function releaseHolds(tx: Tx, where: Prisma.AppointmentWhereInput) {
 
 /**
  * Cancela las reservas provisorias vencidas (de todas las barberías) y libera sus horarios.
- * Se llama antes de leer o modificar la agenda, así no hace falta un cron.
+ * Se llama antes de leer o modificar la agenda, sin depender de la tarea programada (constitución 3.5).
+ * Para los turnos web donde el cliente avisó por WhatsApp y todavía no pasaron su hora, anota el aviso de vencimiento.
  */
 export async function releaseExpired() {
   const now = new Date();
   await prisma.$transaction(async (tx) => {
-    const { count } = await tx.appointment.updateMany({
+    // Una sola sentencia: leer primero y cancelar después le sacaría el turno a quien justo extendió el plazo.
+    const expired = await tx.appointment.updateManyAndReturn({
       where: { status: { in: PENDING_STATUSES }, expiresAt: { lt: now } },
       data: { status: "CANCELADO", cancelReason: "EXPIRADO", cancelledAt: now },
+      select: { id: true, origin: true, clientNotifiedAt: true, startsAt: true },
     });
-    if (count > 0) await releaseHolds(tx, { status: "CANCELADO" });
+    if (expired.length === 0) return;
+    await releaseHolds(tx, { id: { in: expired.map((a) => a.id) } });
+    const toNotify = expired.filter((a) => a.origin === "WEB" && a.clientNotifiedAt !== null && a.startsAt > now);
+    if (toNotify.length > 0) {
+      await tx.appointmentNotification.createMany({
+        data: toNotify.map((a) => ({ appointmentId: a.id, kind: "EXPIRADO", sendAfter: now })),
+        skipDuplicates: true,
+      });
+    }
   });
 }
 
@@ -434,19 +459,30 @@ export function canSelfCancel(appt: { status: string; startsAt: Date }) {
   );
 }
 
-/** Cancela solo si el turno sigue en alguno de los estados esperados. Devuelve si lo canceló. */
-async function cancel(id: string, reason: string, from: string[]) {
+/** Cancela solo si el turno sigue en alguno de los estados esperados y anota el aviso en la misma transacción. */
+async function cancel(
+  appt: { id: string; origin: string; startsAt: Date },
+  reason: string,
+  from: string[],
+  kind: NotificationKind,
+  discard: NotificationKind[] = [],
+) {
+  const now = new Date();
   return prisma.$transaction(async (tx) => {
     const { count } = await tx.appointment.updateMany({
-      where: { id, status: { in: from } },
-      data: { status: "CANCELADO", cancelReason: reason, cancelledAt: new Date() },
+      where: { id: appt.id, status: { in: from } },
+      data: { status: "CANCELADO", cancelReason: reason, cancelledAt: now },
     });
-    if (count > 0) await releaseHolds(tx, { id });
-    return count > 0;
+    if (count === 0) return { cancelled: false as const, notifId: null };
+    await releaseHolds(tx, { id: appt.id });
+    if (discard.length > 0) await discardPendingNotifications(tx, appt.id, discard);
+    const notifId =
+      appt.origin === "WEB" && appt.startsAt > now ? await enqueueNotification(tx, appt.id, kind, now) : null;
+    return { cancelled: true as const, notifId };
   });
 }
 
-export async function cancelByClient(clientId: string, token: string) {
+export async function cancelByClient(clientId: string, token: string, defer: Defer = runNow) {
   const appt = await getAppointmentByToken(token);
   if (!appt || appt.clientId !== clientId) throw new BookingError(404, "Turno no encontrado");
   if (!ACTIVE_STATUSES.includes(appt.status)) throw new BookingError(409, "El turno ya está cancelado");
@@ -457,7 +493,12 @@ export async function cancelByClient(clientId: string, token: string) {
     );
   }
   // TODO(Mercado Pago): si el turno está pago, devolver el 100% antes de cancelar.
-  if (!(await cancel(appt.id, "CLIENTE", ACTIVE_STATUSES))) throw new BookingError(409, "El turno ya está cancelado");
+  const { cancelled, notifId } = await cancel(appt, "CLIENTE", ACTIVE_STATUSES, "CANCELADO_CLIENTE", [
+    "CONFIRMADO",
+    "RECORDATORIO",
+  ]);
+  if (!cancelled) throw new BookingError(409, "El turno ya está cancelado");
+  await deliverDeferred(defer, notifId);
 }
 
 /** "Mis turnos": los del cliente en todas las barberías, los próximos primero. */
@@ -506,28 +547,42 @@ export function canManage(staff: StaffScope, target: { tenantId: string; barberI
   return false;
 }
 
-export async function adminConfirm(staff: StaffScope, id: string) {
+export async function adminConfirm(staff: StaffScope, id: string, defer: Defer = runNow) {
   await releaseExpired();
-  await findManaged(staff, id);
-  const { count } = await prisma.appointment.updateMany({
-    where: { id, status: "PENDIENTE_WHATSAPP" },
-    data: { status: "CONFIRMADO", confirmedAt: new Date(), expiresAt: null },
+  const appt = await findManaged(staff, id);
+  const now = new Date();
+  const notifId = await prisma.$transaction(async (tx) => {
+    const { count } = await tx.appointment.updateMany({
+      where: { id, status: "PENDIENTE_WHATSAPP" },
+      data: { status: "CONFIRMADO", confirmedAt: now, expiresAt: null },
+    });
+    if (count === 0) throw new BookingError(409, "El turno ya no está pendiente (puede haber vencido)");
+    if (appt.origin !== "WEB" || appt.startsAt <= now) return null;
+    const rem = reminderAt(appt.startsAt);
+    if (now <= rem) await enqueueNotification(tx, id, "RECORDATORIO", rem);
+    return enqueueNotification(tx, id, "CONFIRMADO", now);
   });
-  if (count === 0) throw new BookingError(409, "El turno ya no está pendiente (puede haber vencido)");
+  await deliverDeferred(defer, notifId);
 }
 
-export async function adminReject(staff: StaffScope, id: string) {
+export async function adminReject(staff: StaffScope, id: string, defer: Defer = runNow) {
   await releaseExpired();
-  await findManaged(staff, id);
-  if (!(await cancel(id, "RECHAZADO", ["PENDIENTE_WHATSAPP"])))
-    throw new BookingError(409, "El turno ya no está pendiente");
+  const appt = await findManaged(staff, id);
+  const { cancelled, notifId } = await cancel(appt, "RECHAZADO", ["PENDIENTE_WHATSAPP"], "RECHAZADO");
+  if (!cancelled) throw new BookingError(409, "El turno ya no está pendiente");
+  await deliverDeferred(defer, notifId);
 }
 
-export async function adminCancel(staff: StaffScope, id: string) {
+export async function adminCancel(staff: StaffScope, id: string, defer: Defer = runNow) {
   await releaseExpired();
-  await findManaged(staff, id);
+  const appt = await findManaged(staff, id);
   // TODO(Mercado Pago): si el turno está pago, ofrecer el reembolso total.
-  if (!(await cancel(id, "BARBERO", ACTIVE_STATUSES))) throw new BookingError(409, "El turno ya está cancelado");
+  const { cancelled, notifId } = await cancel(appt, "BARBERO", ACTIVE_STATUSES, "CANCELADO_LOCAL", [
+    "CONFIRMADO",
+    "RECORDATORIO",
+  ]);
+  if (!cancelled) throw new BookingError(409, "El turno ya está cancelado");
+  await deliverDeferred(defer, notifId);
 }
 
 export type Attendance = "ASISTIO" | "NO_VINO" | null;

@@ -175,9 +175,10 @@ model Appointment {
   refundAmount   Int?
   refundId       String?
 
-  createdAt  DateTime    @default(now())
-  slotLocks  SlotLock[]
-  clientHold ClientHold?
+  createdAt     DateTime                  @default(now())
+  slotLocks     SlotLock[]
+  clientHold    ClientHold?
+  notifications AppointmentNotification[]
 
   @@index([tenantId, startsAt])
   @@index([barberId, startsAt])
@@ -238,4 +239,22 @@ model RateLimit {
   key     String   @id
   count   Int
   resetAt DateTime
+}
+
+// Avisos y recordatorios por email de un turno (spec 007).
+// La clave única (appointmentId, kind) garantiza un solo aviso por tipo y turno;
+// antes de enviar se reclama con un UPDATE atómico (PENDIENTE -> ENVIANDO).
+model AppointmentNotification {
+  id            String      @id @default(cuid())
+  appointmentId String
+  appointment   Appointment @relation(fields: [appointmentId], references: [id], onDelete: Cascade)
+  kind          String // "CONFIRMADO" | "CANCELADO_LOCAL" | "RECHAZADO" | "EXPIRADO" | "RECORDATORIO" | "CANCELADO_CLIENTE"
+  status        String      @default("PENDIENTE") // "PENDIENTE" | "ENVIANDO" | "ENVIADO" | "DESCARTADO"
+  sendAfter     DateTime    @default(now())
+  claimedAt     DateTime?
+  sentAt        DateTime?
+  createdAt     DateTime    @default(now())
+
+  @@unique([appointmentId, kind])
+  @@index([status, sendAfter])
 }

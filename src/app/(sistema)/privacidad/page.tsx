@@ -24,9 +24,9 @@ export default function PrivacidadPage() {
       </p>
       <h2 className="font-semibold">Para qué los usamos</h2>
       <p>
-        Para gestionar tus reservas, verificar tu email, permitirte recuperar la contraseña y prevenir abusos. Cada
-        local donde reservás ve tu nombre, tu celular y tus turnos con él (no tu email), y puede usarlos para
-        estadísticas de su negocio.
+        Para gestionar tus reservas, verificar tu email, permitirte recuperar la contraseña, enviarte avisos y
+        recordatorios sobre tus turnos y prevenir abusos. Cada local donde reservás ve tu nombre, tu celular y tus
+        turnos con él (no tu email), y puede usarlos para estadísticas de su negocio.
       </p>
       <h2 className="font-semibold">Con quién los compartimos</h2>
       <p>
